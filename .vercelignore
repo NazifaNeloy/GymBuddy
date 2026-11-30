@@ -1,0 +1,6 @@
+# Paths are anchored with "/" so they only match top-level folders.
+# (An unanchored "supabase" would also drop src/services/supabase and break the build.)
+/api/_lib/*.test.js
+/coverage
+/supabase
+/docs
