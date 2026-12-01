@@ -5,6 +5,7 @@ import { mergeRows } from '../services/sync/merge';
 import { registerPullTarget } from '../services/sync/syncEngine';
 import { persistStorage } from '../services/storage/persistStorage';
 import { newId, nowIso } from '../utils/id';
+import { detectPersonalRecords } from '../utils/prDetection';
 import { useAuthStore } from './authStore';
 import { useExerciseStore } from './exerciseStore';
 import { selectRoutineRows, useRoutineStore } from './routineStore';
@@ -13,6 +14,8 @@ export const WORKOUT_COLUMNS =
   'id, user_id, routine_id, routine_day_index, name, started_at, ended_at, notes, created_at, updated_at, deleted_at, synced_at';
 export const WORKOUT_SET_COLUMNS =
   'id, workout_id, user_id, exercise_id, exercise_order, set_number, reps, weight_kg, duration_seconds, rpe, is_warmup, completed_at, created_at, updated_at, deleted_at, synced_at';
+export const PERSONAL_RECORD_COLUMNS =
+  'id, user_id, exercise_id, record_type, value, weight_kg, reps, workout_set_id, achieved_at, created_at, updated_at, deleted_at, synced_at';
 
 // Limits mirror the database check constraints (supabase/migrations/*_workouts.sql).
 export const MAX_SETS_PER_EXERCISE = 50;
@@ -51,6 +54,20 @@ const setPayload = (s) => ({
   updated_at: s.updated_at,
   deleted_at: s.deleted_at,
 });
+const personalRecordPayload = (r) => ({
+  id: r.id,
+  user_id: r.user_id,
+  exercise_id: r.exercise_id,
+  record_type: r.record_type,
+  value: r.value,
+  weight_kg: r.weight_kg,
+  reps: r.reps,
+  workout_set_id: r.workout_set_id,
+  achieved_at: r.achieved_at,
+  created_at: r.created_at,
+  updated_at: r.updated_at,
+  deleted_at: r.deleted_at,
+});
 
 const toNumber = (v) => (v === null || v === undefined ? null : Number(v));
 const clampInt = (v, min, max) => Math.min(max, Math.max(min, Math.round(Number(v) || 0)));
@@ -70,11 +87,18 @@ function cleanSetPatch(patch) {
 
 /** Postgres numeric columns arrive as strings; store numbers locally. */
 const normalizeSet = (s) => ({ ...s, weight_kg: toNumber(s.weight_kg) ?? 0, rpe: toNumber(s.rpe) });
+const normalizePersonalRecord = (r) => ({
+  ...r,
+  value: toNumber(r.value) ?? 0,
+  weight_kg: toNumber(r.weight_kg),
+  reps: toNumber(r.reps),
+});
 
 const initialState = {
   workouts: {}, // id -> row; ended_at null = in progress
   sets: {}, // id -> workout_sets row
-  cursors: { workouts: null, workout_sets: null },
+  personalRecords: {}, // id -> personal_records row
+  cursors: { workouts: null, workout_sets: null, personal_records: null },
 };
 
 function currentUserId() {
@@ -156,15 +180,19 @@ export const useWorkoutStore = create(
   persist(
     (set, get) => {
       /** Apply changed rows locally right away, then queue them for upload. */
-      async function commit({ workouts = [], sets = [] }) {
+      async function commit({ workouts = [], sets = [], personalRecords = [] }) {
         const state = get();
         const nextWorkouts = { ...state.workouts };
         const nextSets = { ...state.sets };
+        const nextRecords = { ...state.personalRecords };
         workouts.forEach((w) => (nextWorkouts[w.id] = w));
         sets.forEach((s) => (nextSets[s.id] = s));
-        set({ workouts: nextWorkouts, sets: nextSets });
+        personalRecords.forEach((r) => (nextRecords[r.id] = r));
+        set({ workouts: nextWorkouts, sets: nextSets, personalRecords: nextRecords });
         for (const w of workouts) await queue.enqueue({ table: 'workouts', payload: workoutPayload(w) });
         for (const s of sets) await queue.enqueue({ table: 'workout_sets', payload: setPayload(s) });
+        for (const r of personalRecords)
+          await queue.enqueue({ table: 'personal_records', payload: personalRecordPayload(r) });
       }
 
       const touch = (row, patch, now) => ({ ...row, ...patch, updated_at: now });
@@ -313,20 +341,32 @@ export const useWorkoutStore = create(
         },
 
         /**
-         * Finish the session: sets that were never ticked are dropped, ended_at is set.
+         * Finish the session: sets that were never ticked are dropped, ended_at is set,
+         * and personal records broken by completed working sets are updated and queued.
          * Refuses a workout with no completed sets (the UI offers to discard it instead).
          */
         async finishWorkout(workoutId, { notes, now = nowIso() } = {}) {
           const workout = requireWorkout(workoutId);
           if (workout.ended_at) return { ok: false, reason: 'already_finished' };
           const sets = liveSets(get(), workoutId);
-          if (!sets.some((s) => s.completed_at)) return { ok: false, reason: 'no_completed_sets' };
+          const completedSets = sets.filter((s) => s.completed_at);
+          if (completedSets.length === 0) return { ok: false, reason: 'no_completed_sets' };
           const dropped = sets.filter((s) => !s.completed_at).map((s) => touch(s, { deleted_at: now }, now));
           const trimmed = notes?.trim() ? notes.trim().slice(0, 1000) : workout.notes;
           // started_at may be in the "future" if the device clock moved; keep the database check happy.
           const ended_at = now < workout.started_at ? workout.started_at : now;
-          await commit({ workouts: [touch(workout, { ended_at, notes: trimmed ?? null }, now)], sets: dropped });
-          return { ok: true, workoutId };
+          const { records, broken } = detectPersonalRecords({
+            sets: completedSets,
+            existingRecords: get().personalRecords,
+            userId: workout.user_id,
+            now,
+          });
+          await commit({
+            workouts: [touch(workout, { ended_at, notes: trimmed ?? null }, now)],
+            sets: dropped,
+            personalRecords: records,
+          });
+          return { ok: true, workoutId, newRecords: broken };
         },
 
         /** Throw away a workout and all its sets. */
@@ -337,8 +377,13 @@ export const useWorkoutStore = create(
         },
 
         applyRemote(table, rows, cursor) {
-          const key = table === 'workouts' ? 'workouts' : 'sets';
-          const incoming = key === 'sets' ? rows.map(normalizeSet) : rows;
+          const key = table === 'workouts' ? 'workouts' : table === 'personal_records' ? 'personalRecords' : 'sets';
+          const incoming =
+            key === 'sets'
+              ? rows.map(normalizeSet)
+              : key === 'personalRecords'
+                ? rows.map(normalizePersonalRecord)
+                : rows;
           const { rows: merged } = mergeRows(get()[key], incoming);
           set({ [key]: merged, cursors: { ...get().cursors, [table]: cursor } });
         },
@@ -351,12 +396,17 @@ export const useWorkoutStore = create(
     {
       name: 'gymbuddy.workouts.v1',
       storage: persistStorage,
-      partialize: (s) => ({ workouts: s.workouts, sets: s.sets, cursors: s.cursors }),
+      partialize: (s) => ({
+        workouts: s.workouts,
+        sets: s.sets,
+        personalRecords: s.personalRecords,
+        cursors: s.cursors,
+      }),
     }
   )
 );
 
-// Pull order: workouts before their sets.
+// Pull order: workouts -> workout_sets -> personal_records.
 registerPullTarget({
   table: 'workouts',
   columns: WORKOUT_COLUMNS,
@@ -368,6 +418,12 @@ registerPullTarget({
   columns: WORKOUT_SET_COLUMNS,
   getCursor: () => useWorkoutStore.getState().cursors.workout_sets,
   applyRemote: (rows, cursor) => useWorkoutStore.getState().applyRemote('workout_sets', rows, cursor),
+});
+registerPullTarget({
+  table: 'personal_records',
+  columns: PERSONAL_RECORD_COLUMNS,
+  getCursor: () => useWorkoutStore.getState().cursors.personal_records,
+  applyRemote: (rows, cursor) => useWorkoutStore.getState().applyRemote('personal_records', rows, cursor),
 });
 
 // ---- selectors ----
@@ -415,4 +471,13 @@ export function summarizeWorkout(s, workoutId, now = nowIso()) {
     totalReps: working.reduce((sum, r) => sum + r.reps, 0),
     volumeKg: Math.round(working.reduce((sum, r) => sum + r.weight_kg * r.reps, 0) * 100) / 100,
   };
+}
+
+/** Active personal records for one exercise keyed by record_type. */
+export function selectExerciseRecords(s, exerciseId) {
+  const byType = {};
+  for (const r of Object.values(s.personalRecords ?? {})) {
+    if (r.exercise_id === exerciseId && !r.deleted_at) byType[r.record_type] = r;
+  }
+  return byType;
 }

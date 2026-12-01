@@ -1,0 +1,65 @@
+import {
+  formatWeight,
+  kgToLb,
+  lbToKg,
+  normalizeUnitSystem,
+  parseWeightInput,
+  roundDisplayWeight,
+  toDisplayWeight,
+  toStorageKg,
+} from './units';
+
+describe('units', () => {
+  it('normalizes unit systems safely', () => {
+    expect(normalizeUnitSystem('lb')).toBe('lb');
+    expect(normalizeUnitSystem('kg')).toBe('kg');
+    expect(normalizeUnitSystem(undefined)).toBe('kg');
+    expect(normalizeUnitSystem('stones')).toBe('kg');
+  });
+
+  it('converts between kg and lb', () => {
+    expect(kgToLb(100)).toBeCloseTo(220.462, 2);
+    expect(lbToKg(220.462262185)).toBeCloseTo(100, 4);
+    expect(kgToLb('bad')).toBe(0);
+    expect(lbToKg(null)).toBe(0);
+  });
+
+  it('rounds display weights to 0.5 kg and 1 lb', () => {
+    expect(roundDisplayWeight(62.24, 'kg')).toBe(62);
+    expect(roundDisplayWeight(62.26, 'kg')).toBe(62.5);
+    expect(roundDisplayWeight(135.4, 'lb')).toBe(135);
+    expect(roundDisplayWeight(135.6, 'lb')).toBe(136);
+  });
+
+  it('converts stored kg to rounded display weight', () => {
+    expect(toDisplayWeight(62.3, 'kg')).toBe(62.5);
+    expect(toDisplayWeight(60, 'lb')).toBe(132);
+    expect(toDisplayWeight(100, 'lb')).toBe(220);
+    expect(toDisplayWeight(null, 'kg')).toBeNull();
+    expect(toDisplayWeight(undefined, 'lb')).toBeNull();
+  });
+
+  it('converts display input back to storage kg clamped to 0..1000', () => {
+    expect(toStorageKg(62.5, 'kg')).toBe(62.5);
+    expect(toStorageKg(135, 'lb')).toBe(61.23);
+    expect(toStorageKg(5000, 'kg')).toBe(1000);
+    expect(toStorageKg(-5, 'kg')).toBeNull();
+    expect(toStorageKg('', 'lb')).toBeNull();
+  });
+
+  it('parses user text input with comma support and ignores incomplete values', () => {
+    expect(parseWeightInput('62,5', 'kg')).toBe(62.5);
+    expect(parseWeightInput(' 225 ', 'lb')).toBe(102.06);
+    expect(parseWeightInput('', 'kg')).toBeNull();
+    expect(parseWeightInput('62.', 'kg')).toBeNull();
+    expect(parseWeightInput('-10', 'kg')).toBeNull();
+    expect(parseWeightInput('abc', 'lb')).toBeNull();
+  });
+
+  it('formats weights with and without units', () => {
+    expect(formatWeight(62.5, 'kg')).toBe('62.5 kg');
+    expect(formatWeight(60, 'lb')).toBe('132 lb');
+    expect(formatWeight(60, 'lb', { includeUnit: false })).toBe('132');
+    expect(formatWeight(null, 'kg')).toBe('0 kg');
+  });
+});
