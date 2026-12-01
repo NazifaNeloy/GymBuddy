@@ -4,6 +4,7 @@ import { useRoutineStore } from './routineStore';
 import {
   previousSets,
   selectActiveWorkout,
+  selectExerciseRecords,
   selectHistory,
   selectWorkoutExercises,
   summarizeWorkout,
@@ -202,7 +203,13 @@ describe('finishing and discarding', () => {
 
     const result = await store().finishWorkout(id, { notes: '  felt strong ', now: T2 });
 
-    expect(result).toEqual({ ok: true, workoutId: id });
+    expect(result).toMatchObject({ ok: true, workoutId: id });
+    expect(result.newRecords.map((b) => b.record.record_type).sort()).toEqual([
+      'max_e1rm',
+      'max_reps',
+      'max_volume',
+      'max_weight',
+    ]);
     expect(store().workouts[id]).toMatchObject({ ended_at: T2, notes: 'felt strong' });
     expect(store().sets[skipped.id].deleted_at).toBe(T2);
     expect(selectActiveWorkout(store())).toBeNull();
@@ -261,5 +268,60 @@ describe('applyRemote', () => {
     const id = await store().startWorkout({}, opts(T2));
     store().applyRemote('workouts', [{ ...store().workouts[id], name: 'Old', updated_at: T0 }], T0);
     expect(store().workouts[id].name).toBe('Quick workout');
+  });
+
+  it('merges pulled personal_records, converts numeric strings and stores the cursor', () => {
+    store().applyRemote(
+      'personal_records',
+      [{ id: 'pr-1', exercise_id: 'bench', record_type: 'max_weight', value: '100.00', weight_kg: '100.00', reps: '5', updated_at: T1, synced_at: T1 }],
+      T1
+    );
+    expect(store().personalRecords['pr-1']).toMatchObject({ value: 100, weight_kg: 100, reps: 5 });
+    expect(store().cursors.personal_records).toBe(T1);
+  });
+});
+
+describe('personal records', () => {
+  it('queues personal_records after workouts/sets without synced_at and reuses existing row ids', async () => {
+    const w1 = await store().startWorkout({}, opts(T0));
+    await store().addExercise(w1, 'bench', opts(T0));
+    await store().addSet(w1, 0, opts(T0));
+    const [warm, work] = selectWorkoutExercises(store(), w1)[0].sets;
+    await store().updateSet(warm.id, { weight_kg: 120, reps: 10, is_warmup: true }, { now: T0 });
+    await store().updateSet(work.id, { weight_kg: 80, reps: 8 }, { now: T0 });
+    await store().toggleSetComplete(warm.id, { now: T0 });
+    await store().toggleSetComplete(work.id, { now: T0 });
+
+    const r1 = await store().finishWorkout(w1, { now: T1 });
+    expect(r1.ok).toBe(true);
+    const recordsAfterFirst = selectExerciseRecords(store(), 'bench');
+    expect(recordsAfterFirst.max_weight.value).toBe(80);
+    expect(recordsAfterFirst.max_reps.value).toBe(8);
+    expect(recordsAfterFirst.max_volume.value).toBe(640);
+
+    const q1 = await queue.getAll();
+    const prEntries = q1.filter((e) => e.table === 'personal_records');
+    expect(prEntries).toHaveLength(4);
+    expect(prEntries[0].payload).not.toHaveProperty('synced_at');
+    expect(q1.findIndex((e) => e.table === 'personal_records')).toBeGreaterThan(
+      q1.findLastIndex((e) => e.table === 'workout_sets')
+    );
+
+    const maxWeightId = recordsAfterFirst.max_weight.id;
+    const maxRepsId = recordsAfterFirst.max_reps.id;
+    queue.__resetForTests();
+
+    // Second workout: 90 x 5 beats max_weight and max_e1rm only, reusing maxWeightId.
+    const w2 = await store().startWorkout({}, opts(T1));
+    await store().addExercise(w2, 'bench', opts(T1));
+    const s2 = selectWorkoutExercises(store(), w2)[0].sets[0];
+    await store().updateSet(s2.id, { weight_kg: 90, reps: 5 }, { now: T1 });
+    await store().toggleSetComplete(s2.id, { now: T1 });
+    const r2 = await store().finishWorkout(w2, { now: T2 });
+
+    expect(r2.newRecords.map((b) => b.record.record_type).sort()).toEqual(['max_e1rm', 'max_weight']);
+    const recordsAfterSecond = selectExerciseRecords(store(), 'bench');
+    expect(recordsAfterSecond.max_weight).toMatchObject({ id: maxWeightId, value: 90 });
+    expect(recordsAfterSecond.max_reps).toMatchObject({ id: maxRepsId, value: 8 });
   });
 });
