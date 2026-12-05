@@ -10,8 +10,10 @@ import { useAuthStore } from './store/authStore';
 import { useBodyStatsStore } from './store/bodyStatsStore';
 import { useExerciseStore } from './store/exerciseStore';
 import { useRoutineStore } from './store/routineStore';
+import { useSetting, useSettingsStore } from './store/settingsStore';
 import { useSyncStore } from './store/syncStore';
 import { useWorkoutStore } from './store/workoutStore';
+import { applyReminderSettings, cancelAllNotifications, configureNotifications } from './services/notifications';
 import { clearSignedUrlCache } from './services/storage/photos';
 import * as syncQueue from './services/sync/queue';
 import { ThemeProvider, useTheme } from './theme/ThemeProvider';
@@ -21,9 +23,19 @@ function AppContent() {
   const init = useAuthStore((s) => s.init);
   const authStatus = useAuthStore((s) => s.status);
 
+  const remindersEnabled = useSetting('reminders_enabled');
+  const reminderTime = useSetting('reminder_time');
+
   useEffect(() => {
     init();
+    configureNotifications();
   }, [init]);
+
+  // Keep the scheduled daily reminder in line with the settings (also after they sync from another device).
+  useEffect(() => {
+    if (authStatus !== 'signedIn') return;
+    applyReminderSettings({ enabled: remindersEnabled, time: reminderTime });
+  }, [authStatus, remindersEnabled, reminderTime]);
 
   // Local data belongs to the signed-in user, so drop it when they sign out.
   useEffect(() => {
@@ -32,7 +44,9 @@ function AppContent() {
     useRoutineStore.getState().reset();
     useWorkoutStore.getState().reset();
     useBodyStatsStore.getState().reset();
+    useSettingsStore.getState().reset();
     clearSignedUrlCache();
+    cancelAllNotifications();
     useSyncStore.getState().reset();
     syncQueue.clear();
   }, [authStatus]);
@@ -49,10 +63,10 @@ function AppContent() {
 }
 
 export default function App() {
+  const themePreference = useSetting('theme'); // System / Light / Dark, chosen in Settings
   return (
     <SafeAreaProvider>
-      {/* Theme preference becomes user-selectable in Settings (later step). */}
-      <ThemeProvider preference="system">
+      <ThemeProvider preference={themePreference}>
         <AppContent />
       </ThemeProvider>
     </SafeAreaProvider>
