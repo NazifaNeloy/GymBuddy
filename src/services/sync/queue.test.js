@@ -116,3 +116,14 @@ describe('sync queue', () => {
     expect(listener).toHaveBeenLastCalledWith([]);
   });
 });
+
+describe('discard', () => {
+  it('drops every entry for a table+row and keeps the rest in order', async () => {
+    await queue.enqueue({ table: 'photos', op: 'upload', payload: { id: 'p1' } });
+    await queue.enqueue({ table: 'body_stats', payload: { id: 'b1' } });
+    await queue.enqueue({ table: 'photos', op: 'remove', payload: { id: 'p1' } });
+    await expect(queue.discard('photos', 'p1')).resolves.toBe(2);
+    expect((await queue.getAll()).map((e) => e.rowId)).toEqual(['b1']);
+    await expect(queue.discard('photos', 'nope')).resolves.toBe(0);
+  });
+});

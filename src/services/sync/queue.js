@@ -125,6 +125,18 @@ export function fail(entryId, message, now = Date.now()) {
   });
 }
 
+/** Drop every pending entry for this table+row (e.g. a photo upload that is no longer needed). */
+export function discard(table, rowId) {
+  return serial(async () => {
+    await ensureLoaded();
+    const before = entries.length;
+    entries = entries.filter((e) => !(e.table === table && e.rowId === rowId));
+    const removed = before - entries.length;
+    if (removed > 0) await save();
+    return removed;
+  });
+}
+
 /** Make every entry eligible immediately (e.g. when the connection comes back). */
 export function retryAllNow() {
   return serial(async () => {

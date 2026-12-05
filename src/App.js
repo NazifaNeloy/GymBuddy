@@ -7,10 +7,12 @@ import { useAuthDeepLinks } from './navigation/linking';
 import { toNavigationTheme } from './navigation/navigationTheme';
 import { RootNavigator } from './navigation/RootNavigator';
 import { useAuthStore } from './store/authStore';
+import { useBodyStatsStore } from './store/bodyStatsStore';
 import { useExerciseStore } from './store/exerciseStore';
 import { useRoutineStore } from './store/routineStore';
 import { useSyncStore } from './store/syncStore';
 import { useWorkoutStore } from './store/workoutStore';
+import { clearSignedUrlCache } from './services/storage/photos';
 import * as syncQueue from './services/sync/queue';
 import { ThemeProvider, useTheme } from './theme/ThemeProvider';
 
@@ -29,6 +31,8 @@ function AppContent() {
     useExerciseStore.getState().reset();
     useRoutineStore.getState().reset();
     useWorkoutStore.getState().reset();
+    useBodyStatsStore.getState().reset();
+    clearSignedUrlCache();
     useSyncStore.getState().reset();
     syncQueue.clear();
   }, [authStatus]);
