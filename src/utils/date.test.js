@@ -1,4 +1,13 @@
-import { addDays, diffDays, parseDateKey, startOfWeekKey, toDateKey, todayKey } from './date';
+import {
+  addDays,
+  diffDays,
+  formatTimeOfDay,
+  parseDateKey,
+  parseTimeOfDay,
+  startOfWeekKey,
+  toDateKey,
+  todayKey,
+} from './date';
 
 describe('date utils', () => {
   it('parses valid YYYY-MM-DD keys and rejects invalid calendar dates', () => {
@@ -44,5 +53,21 @@ describe('date utils', () => {
 
   it('returns todayKey from provided Date', () => {
     expect(todayKey(new Date(2026, 11, 1, 9, 30))).toBe('2026-12-01');
+  });
+});
+
+describe('time of day', () => {
+  it('parses HH:MM and Postgres HH:MM:SS', () => {
+    expect(parseTimeOfDay('18:30')).toEqual({ hour: 18, minute: 30 });
+    expect(parseTimeOfDay(' 07:05:00 ')).toEqual({ hour: 7, minute: 5 });
+    expect(parseTimeOfDay('00:00')).toEqual({ hour: 0, minute: 0 });
+  });
+
+  it('rejects invalid times', () => {
+    ['24:00', '7:30', '12:60', '', null, 1830].forEach((v) => expect(parseTimeOfDay(v)).toBeNull());
+  });
+
+  it('formats as HH:MM:00', () => {
+    expect(formatTimeOfDay({ hour: 6, minute: 5 })).toBe('06:05:00');
   });
 });

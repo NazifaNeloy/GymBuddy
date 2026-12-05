@@ -86,3 +86,16 @@ export function startOfWeekKey(input, weekStartsOn = 1) {
   const offset = (date.getDay() - start + 7) % 7;
   return addDays(key, -offset);
 }
+
+const TIME_OF_DAY_RE = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
+
+/** Parse 'HH:MM' or 'HH:MM:SS' (Postgres `time`) into { hour, minute }, or null if invalid. */
+export function parseTimeOfDay(value) {
+  const match = typeof value === 'string' ? TIME_OF_DAY_RE.exec(value.trim()) : null;
+  return match ? { hour: Number(match[1]), minute: Number(match[2]) } : null;
+}
+
+/** { hour, minute } -> 'HH:MM:00' (the format Postgres returns for `time`). */
+export function formatTimeOfDay({ hour, minute }) {
+  return `${pad2(hour)}:${pad2(minute)}:00`;
+}
