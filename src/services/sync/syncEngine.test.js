@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { pullRows, upsertRow } from '../supabase/repositories/sync';
 import { useSyncStore } from '../../store/syncStore';
 import * as queue from './queue';
-import { __resetPullTargetsForTests, isNetworkError, registerPullTarget, syncNow } from './syncEngine';
+import { __resetPullTargetsForTests, isNetworkError, registerPullTarget, registerPushHandler, syncNow } from './syncEngine';
 
 jest.mock('../supabase/repositories/sync', () => ({ upsertRow: jest.fn(), pullRows: jest.fn() }));
 
@@ -140,5 +140,34 @@ describe('pull', () => {
     pullRows.mockRejectedValue(networkError());
     await expect(syncNow()).resolves.toEqual({ ok: false, offline: true });
     expect(useSyncStore.getState().lastError).toBe('No connection');
+  });
+});
+
+describe('push handlers (non-table work such as photo uploads)', () => {
+  it('sends entries of a registered table through its handler, in FIFO order with table rows', async () => {
+    const handler = jest.fn().mockResolvedValue();
+    registerPushHandler('storage:photos', handler);
+    await queue.enqueue({ table: 'storage:photos', op: 'upload', payload: { id: 'u/a.jpg', path: 'u/a.jpg' } });
+    await queue.enqueue({ table: 'body_stats', payload: { id: 'b1', photo_path: 'u/a.jpg' } });
+
+    await expect(syncNow()).resolves.toEqual({ ok: true });
+    expect(handler).toHaveBeenCalledWith({ id: 'u/a.jpg', path: 'u/a.jpg' }, 'upload');
+    expect(upsertRow).toHaveBeenCalledTimes(1);
+    expect(upsertRow).toHaveBeenCalledWith('body_stats', { id: 'b1', photo_path: 'u/a.jpg' });
+    expect(handler.mock.invocationCallOrder[0]).toBeLessThan(upsertRow.mock.invocationCallOrder[0]);
+    expect(await queue.getAll()).toEqual([]);
+  });
+
+  it('treats handler failures like row failures (offline pauses, rejection backs off)', async () => {
+    const handler = jest.fn().mockRejectedValueOnce(networkError());
+    registerPushHandler('storage:photos', handler);
+    await queue.enqueue({ table: 'storage:photos', op: 'upload', payload: { id: 'p1' } });
+
+    await expect(syncNow()).resolves.toEqual({ ok: false, offline: true });
+    expect((await queue.getAll())[0].attempts).toBe(0);
+
+    handler.mockRejectedValueOnce({ statusCode: '403', message: 'Unauthorized' });
+    await syncNow();
+    expect((await queue.getAll())[0]).toMatchObject({ attempts: 1, lastError: 'Unauthorized' });
   });
 });
