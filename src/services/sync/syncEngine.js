@@ -13,6 +13,7 @@ import * as queue from './queue';
  */
 
 const pullTargets = [];
+const pushHandlers = new Map();
 
 /**
  * Stores register the tables they own.
@@ -25,8 +26,18 @@ export function registerPullTarget(target) {
   else pullTargets.push(target);
 }
 
+/**
+ * Queue entries for non-table work (e.g. photo uploads to Supabase Storage) use their own `table`
+ * name and a handler that sends them. handler(payload, op) must throw on failure, like upsertRow.
+ * Entries without a handler are upserted into the Postgres table of that name.
+ */
+export function registerPushHandler(table, handler) {
+  pushHandlers.set(table, handler);
+}
+
 export function __resetPullTargetsForTests() {
   pullTargets.length = 0;
+  pushHandlers.clear();
 }
 
 /** Network problems pause the push without counting as a failed attempt. */
@@ -58,7 +69,9 @@ async function push(now) {
     for (const entry of ready) {
       const sent = entry.payload; // snapshot: the queued row may be edited during the upload
       try {
-        await upsertRow(entry.table, sent);
+        const handler = pushHandlers.get(entry.table);
+        if (handler) await handler(sent, entry.op);
+        else await upsertRow(entry.table, sent);
         await queue.complete(entry.id, sent);
         pushed += 1;
       } catch (error) {
