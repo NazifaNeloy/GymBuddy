@@ -1,10 +1,10 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useResponsive } from '../hooks/useResponsive';
 import { HomeScreen } from '../screens/home/HomeScreen';
-import { ProgressScreen } from '../screens/progress/ProgressScreen';
 import { ProfileSettingsScreen } from '../screens/settings/ProfileSettingsScreen';
 import { useTheme } from '../theme/ThemeProvider';
 import { ExercisesStack } from './ExercisesStack';
+import { ProgressStack } from './ProgressStack';
 import { WorkoutStack } from './WorkoutStack';
 
 const Tab = createBottomTabNavigator();
@@ -37,7 +37,7 @@ export function MainTabs() {
       <Tab.Screen name="HomeTab" component={HomeScreen} options={{ title: 'Home' }} />
       <Tab.Screen name="WorkoutTab" component={WorkoutStack} options={{ title: 'Workout' }} />
       <Tab.Screen name="ExercisesTab" component={ExercisesStack} options={{ title: 'Exercises' }} />
-      <Tab.Screen name="ProgressTab" component={ProgressScreen} options={{ title: 'Progress' }} />
+      <Tab.Screen name="ProgressTab" component={ProgressStack} options={{ title: 'Progress' }} />
       <Tab.Screen name="ProfileTab" component={ProfileSettingsScreen} options={{ title: 'Profile' }} />
     </Tab.Navigator>
   );
