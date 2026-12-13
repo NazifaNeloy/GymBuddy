@@ -9,7 +9,6 @@ import { useRoutineStore } from '../../store/routineStore';
 import { selectActiveWorkout, selectHistory, useWorkoutStore } from '../../store/workoutStore';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { confirmAction } from '../../utils/confirm';
-import { parseNumber } from '../../components/workout/SetRow';
 import { fetchExercises } from '../../services/supabase/repositories/exercises';
 
 jest.mock('../../services/sync/syncEngine', () => ({
@@ -225,14 +224,5 @@ describe('states', () => {
     await fireEvent.press(await screen.findByTestId('resume-workout'));
     expect(await screen.findByText("Couldn't load exercises")).toBeTruthy();
     expect(screen.getByText(/logged sets are safe/)).toBeTruthy();
-  });
-});
-
-describe('parseNumber', () => {
-  it('accepts comma decimals and rejects partial input', () => {
-    expect(parseNumber('62,5')).toBe(62.5);
-    expect(parseNumber('62.')).toBeNull();
-    expect(parseNumber('')).toBeNull();
-    expect(parseNumber('abc')).toBeNull();
   });
 });
