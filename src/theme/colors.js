@@ -4,6 +4,7 @@
 const palette = {
   blue50: '#EFF6FF',
   blue400: '#60A5FA',
+  blue500: '#3B82F6',
   blue600: '#2563EB',
   blue700: '#1D4ED8',
   gray0: '#FFFFFF',
@@ -52,6 +53,7 @@ export const lightColors = {
   warning: palette.amber700,
   warningSoft: palette.amber100,
   inputBackground: palette.gray0,
+  chart: palette.blue600, // data marks in charts (checked against `surface`)
   overlay: 'rgba(15, 23, 42, 0.5)',
 };
 
@@ -75,5 +77,6 @@ export const darkColors = {
   warning: palette.amber400,
   warningSoft: palette.amber950,
   inputBackground: palette.gray850,
+  chart: palette.blue500, // one step darker than `primary`: blue400 glares as a large fill
   overlay: 'rgba(0, 0, 0, 0.6)',
 };
