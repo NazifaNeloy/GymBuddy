@@ -174,7 +174,8 @@ export function ProfileSettingsScreen() {
         Profile
       </AppText>
       <SyncStatus style={{ marginTop: theme.spacing.xs, marginBottom: theme.spacing.lg }} />
-      <Banner tone={notice?.tone ?? 'info'} message={notice?.message ?? authError} testID="settings-notice" />
+      <Banner tone={notice?.tone} message={notice?.message} testID="settings-notice" />
+      <Banner tone="error" message={authError} testID="auth-error" />
 
       <Section title="Account" testID="account-section">
         <AppText variant="caption" color="textMuted">

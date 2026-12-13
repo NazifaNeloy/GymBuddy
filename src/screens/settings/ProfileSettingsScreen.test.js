@@ -144,6 +144,13 @@ describe('ProfileSettingsScreen', () => {
     );
   });
 
+  it('announces a failed sign-out as an error', async () => {
+    useAuthStore.setState({ error: 'Could not sign out.' });
+    await renderScreen();
+    expect(screen.getByTestId('auth-error').props.accessibilityRole).toBe('alert');
+    expect(screen.getByText('Could not sign out.')).toBeTruthy();
+  });
+
   it('does not sign out when the user cancels the confirmation', async () => {
     confirmAction.mockResolvedValueOnce(false);
     const signOut = jest.fn(async () => ({ ok: true }));
