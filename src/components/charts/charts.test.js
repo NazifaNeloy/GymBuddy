@@ -65,22 +65,22 @@ describe('OneRepMaxChart', () => {
   it('starts at the latest day and shows the change since the first', async () => {
     await renderChart(<OneRepMaxChart points={points} />, 'e1rm-chart');
     expect(screen.getByTestId('e1rm-chart-value')).toHaveTextContent('82.5 kg');
-    expect(screen.getByTestId('e1rm-chart-detail')).toHaveTextContent('8 Dec · +2.5 kg since 1 Dec');
+    expect(screen.getByTestId('e1rm-chart-detail')).toHaveTextContent('8 Dec 2026 · +2.5 kg since 1 Dec');
 
     await fireEvent.press(screen.getByTestId('e1rm-chart-point-0'));
     expect(screen.getByTestId('e1rm-chart-value')).toHaveTextContent('80 kg');
-    expect(screen.getByTestId('e1rm-chart-detail')).toHaveTextContent('1 Dec');
+    expect(screen.getByTestId('e1rm-chart-detail')).toHaveTextContent('1 Dec 2026');
   });
 
   it('renders a single day without a trend', async () => {
     await renderChart(<OneRepMaxChart points={points.slice(0, 1)} />, 'e1rm-chart');
-    expect(screen.getByTestId('e1rm-chart-detail')).toHaveTextContent('1 Dec');
+    expect(screen.getByTestId('e1rm-chart-detail')).toHaveTextContent('1 Dec 2026');
     expect(screen.getByText('Train this exercise again to see a trend')).toBeTruthy();
   });
 
   it('keeps only the latest 10 days', async () => {
     const many = Array.from({ length: 20 }, (_, i) => ({ date: `2026-11-${String(i + 1).padStart(2, '0')}`, e1rmKg: 60 + i }));
     await renderChart(<OneRepMaxChart points={many} />, 'e1rm-chart');
-    expect(screen.getByTestId('e1rm-chart-detail')).toHaveTextContent('20 Nov · +9 kg since 11 Nov');
+    expect(screen.getByTestId('e1rm-chart-detail')).toHaveTextContent('20 Nov 2026 · +9 kg since 11 Nov');
   });
 });

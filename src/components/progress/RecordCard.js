@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
-import { formatDayMonth } from '../../utils/date';
+import { formatDate } from '../../utils/date';
 import { formatThousands, plural } from '../../utils/format';
 import { formatWeight, kgToLb } from '../../utils/units';
 import { AppText } from '../ui/AppText';
@@ -29,7 +29,7 @@ export function RecordCard({ name, achievedAt, records, unit = 'kg', testID }) {
     <Card testID={testID}>
       <AppText variant="label">{name}</AppText>
       <AppText variant="caption" color="textMuted" style={{ marginBottom: theme.spacing.sm }}>
-        Last record {formatDayMonth(achievedAt)}
+        Last record {formatDate(achievedAt)}
       </AppText>
       {recordLines(records, unit).map(([label, text]) => (
         <View
