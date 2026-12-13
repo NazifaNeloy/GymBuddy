@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { OneRepMaxChart } from '../../components/charts/OneRepMaxChart';
 import { VolumeChart } from '../../components/charts/VolumeChart';
+import { BodyStatsLink } from '../../components/progress/BodyStatsLink';
 import { RecordCard } from '../../components/progress/RecordCard';
 import { StatTile } from '../../components/progress/StatTile';
 import { EmptyState } from '../../components/states/EmptyState';
@@ -74,19 +75,26 @@ export function ProgressScreen({ navigation }) {
   const names = useMemo(() => new Map(exercises.map((e) => [e.id, e.name])), [exercises]);
   const nameOf = (id) => names.get(id) ?? 'Exercise';
 
+  const openBodyStats = () => navigation.navigate('BodyStats');
+
   if (history.length === 0) {
     // Nothing on this phone: that only means "no workouts" once a sync has finished.
     if (!lastSyncedAt && !syncError) return <LoadingState message="Loading your progress…" />;
-    if (!lastSyncedAt) {
-      return <ErrorState title="Couldn't load your progress" message={syncError} onRetry={() => syncNow()} />;
-    }
+    // Body stats stay reachable: they work offline and without any workouts.
     return (
-      <EmptyState
-        title="No workouts yet"
-        message="Finish your first workout and your streak, volume, strength and personal records show up here."
-        actionLabel="Start a workout"
-        onAction={() => navigation.navigate('WorkoutTab')}
-      />
+      <Screen testID="progress-no-workouts">
+        <BodyStatsLink onPress={openBodyStats} />
+        {lastSyncedAt ? (
+          <EmptyState
+            title="No workouts yet"
+            message="Finish your first workout and your streak, volume, strength and personal records show up here."
+            actionLabel="Start a workout"
+            onAction={() => navigation.navigate('WorkoutTab')}
+          />
+        ) : (
+          <ErrorState title="Couldn't load your progress" message={syncError} onRetry={() => syncNow()} />
+        )}
+      </Screen>
     );
   }
 
@@ -100,10 +108,7 @@ export function ProgressScreen({ navigation }) {
   return (
     <Screen testID="progress-screen">
       <OfflineBanner />
-      <AppText variant="title" accessibilityRole="header">
-        Progress
-      </AppText>
-      <SyncStatus style={{ marginTop: theme.spacing.xs, marginBottom: theme.spacing.md }} />
+      <SyncStatus style={{ marginBottom: theme.spacing.md }} />
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -gap / 2 }}>
         <StatTile
@@ -128,6 +133,8 @@ export function ProgressScreen({ navigation }) {
           testID="stat-workouts"
         />
       </View>
+
+      <BodyStatsLink onPress={openBodyStats} style={{ marginTop: theme.spacing.xl }} />
 
       <View style={{ marginTop: theme.spacing.xl }}>
         <VolumeChart data={volume} unit={unit} />

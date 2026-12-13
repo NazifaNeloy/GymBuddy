@@ -107,3 +107,9 @@ export function formatDayMonth(input) {
   const date = parseDateKey(toDateKey(input));
   return date ? `${date.getDate()} ${MONTHS[date.getMonth()]}` : '';
 }
+
+/** Local date with year, for logs that span years: '2026-12-07' -> '7 Dec 2026'. */
+export function formatDate(input) {
+  const date = parseDateKey(toDateKey(input));
+  return date ? `${formatDayMonth(input)} ${date.getFullYear()}` : '';
+}

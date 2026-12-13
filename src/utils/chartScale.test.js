@@ -13,6 +13,15 @@ describe('niceAxis', () => {
     expect(axis.offset + axis.range).toBeGreaterThanOrEqual(97);
   });
 
+  it('never puts the lowest or highest point of a line on the edge', () => {
+    const axis = niceAxis(73, 76.4);
+    expect(axis.offset).toBeLessThan(73);
+    expect(axis.offset + axis.range).toBeGreaterThan(76.4);
+    const top = niceAxis(80, 100);
+    expect(top.offset).toBeLessThan(80);
+    expect(top.offset + top.range).toBeGreaterThan(100);
+  });
+
   it.each([
     [100, 100],
     [0, 0],

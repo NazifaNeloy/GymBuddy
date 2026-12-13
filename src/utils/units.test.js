@@ -1,10 +1,12 @@
 import {
+  formatBodyWeight,
   formatWeight,
   kgToLb,
   lbToKg,
   normalizeUnitSystem,
   parseWeightInput,
   roundDisplayWeight,
+  toBodyWeight,
   toDisplayWeight,
   toStorageKg,
 } from './units';
@@ -61,5 +63,20 @@ describe('units', () => {
     expect(formatWeight(60, 'lb')).toBe('132 lb');
     expect(formatWeight(60, 'lb', { includeUnit: false })).toBe('132');
     expect(formatWeight(null, 'kg')).toBe('0 kg');
+  });
+});
+
+describe('body weight', () => {
+  it('keeps 0.1 precision in both units', () => {
+    expect(formatBodyWeight(72.3, 'kg')).toBe('72.3 kg');
+    expect(formatBodyWeight(72.76, 'lb')).toBe('160.4 lb');
+    expect(formatBodyWeight(null)).toBe('');
+  });
+
+  it('gives back exactly what was typed, for every 0.1 step in lb', () => {
+    for (let tenths = 1000; tenths <= 3000; tenths += 1) {
+      const typed = tenths / 10;
+      expect(toBodyWeight(parseWeightInput(String(typed), 'lb'), 'lb')).toBe(typed);
+    }
   });
 });
