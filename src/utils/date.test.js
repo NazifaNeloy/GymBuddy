@@ -1,6 +1,7 @@
 import {
   addDays,
   diffDays,
+  formatDayMonth,
   formatTimeOfDay,
   parseDateKey,
   parseTimeOfDay,
@@ -69,5 +70,13 @@ describe('time of day', () => {
 
   it('formats as HH:MM:00', () => {
     expect(formatTimeOfDay({ hour: 6, minute: 5 })).toBe('06:05:00');
+  });
+});
+
+describe('formatDayMonth', () => {
+  it('formats a short local date and tolerates bad input', () => {
+    expect(formatDayMonth('2026-12-07')).toBe('7 Dec');
+    expect(formatDayMonth(new Date(2026, 0, 31, 23, 30).toISOString())).toBe('31 Jan');
+    expect(formatDayMonth(null)).toBe('');
   });
 });

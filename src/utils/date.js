@@ -99,3 +99,11 @@ export function parseTimeOfDay(value) {
 export function formatTimeOfDay({ hour, minute }) {
   return `${pad2(hour)}:${pad2(minute)}:00`;
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Short local date for labels: '2026-12-07' -> '7 Dec'. Empty string if invalid. */
+export function formatDayMonth(input) {
+  const date = parseDateKey(toDateKey(input));
+  return date ? `${date.getDate()} ${MONTHS[date.getMonth()]}` : '';
+}
