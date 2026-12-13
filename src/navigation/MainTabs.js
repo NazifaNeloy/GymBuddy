@@ -25,7 +25,8 @@ export function MainTabs() {
         tabBarActiveBackgroundColor: theme.colors.primarySoft,
         tabBarStyle: [
           { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-          isTablet && { width: 200, paddingTop: theme.spacing.lg },
+          // minWidth too: the library's side rail otherwise grows to 360 dp.
+          isTablet && { width: 200, minWidth: 200, paddingTop: theme.spacing.lg },
         ],
         tabBarIcon: () => null,
         tabBarIconStyle: { display: 'none' },
