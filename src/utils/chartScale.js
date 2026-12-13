@@ -15,6 +15,11 @@ export function niceAxis(min, max, { sections = 4, includeZero = false } = {}) {
     const pad = Math.max(1, Math.abs(hi) * 0.05);
     lo = includeZero ? 0 : lo - pad;
     hi += pad;
+  } else if (!includeZero) {
+    // Keep the lowest and highest dots off the edge of the plot, where they would be cut in half.
+    const room = (hi - lo) * 0.06;
+    lo -= room;
+    hi += room;
   }
   const raw = (hi - lo) / sections;
   const magnitude = 10 ** Math.floor(Math.log10(raw));

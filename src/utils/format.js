@@ -28,3 +28,10 @@ export function formatNumber(n) {
 export function formatThousands(n) {
   return formatNumber(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
+
+/** "62,5" -> 62.5; returns null while the text is not a complete number yet (e.g. "" or "62."). */
+export function parseNumber(text) {
+  const t = text.replace(',', '.').trim();
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  return Number(t);
+}

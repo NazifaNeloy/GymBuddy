@@ -65,3 +65,19 @@ export function formatWeight(kg, unit = 'kg', { includeUnit = true } = {}) {
   const num = formatNumber(display);
   return includeUnit ? `${num} ${u}` : num;
 }
+
+/**
+ * Body weight in the display unit, to 0.1 (bathroom-scale precision).
+ * Gym weights round to 0.5 kg / 1 lb instead, which would hide most body-weight changes.
+ */
+export function toBodyWeight(kg, unit = 'kg') {
+  if (kg === null || kg === undefined || kg === '') return null;
+  const n = Number(kg);
+  if (!Number.isFinite(n)) return null;
+  return Math.round((normalizeUnitSystem(unit) === 'lb' ? kgToLb(n) : n) * 10) / 10;
+}
+
+export function formatBodyWeight(kg, unit = 'kg') {
+  const value = toBodyWeight(kg, unit);
+  return value === null ? '' : `${formatNumber(value)} ${normalizeUnitSystem(unit)}`;
+}

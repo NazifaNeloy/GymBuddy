@@ -1,4 +1,4 @@
-import { formatElapsed, formatNumber, formatSeconds, formatThousands, plural } from './format';
+import { formatElapsed, formatNumber, formatSeconds, formatThousands, parseNumber, plural } from './format';
 
 describe('format', () => {
   it('formats rest times', () => {
@@ -27,5 +27,14 @@ describe('format', () => {
     expect(formatNumber('x')).toBe('0');
     expect(formatThousands(12500)).toBe('12,500');
     expect(formatThousands(999.6)).toBe('1,000');
+  });
+});
+
+describe('parseNumber', () => {
+  it('accepts comma decimals and rejects partial input', () => {
+    expect(parseNumber('62,5')).toBe(62.5);
+    expect(parseNumber('62.')).toBeNull();
+    expect(parseNumber('')).toBeNull();
+    expect(parseNumber('abc')).toBeNull();
   });
 });

@@ -1,15 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
-import { formatNumber } from '../../utils/format';
+import { formatNumber, parseNumber } from '../../utils/format';
 import { AppText } from '../ui/AppText';
-
-/** "62,5" -> 62.5; returns null while the text is not a complete number yet (e.g. "" or "62."). */
-export function parseNumber(text) {
-  const t = text.replace(',', '.').trim();
-  if (!/^\d+(\.\d+)?$/.test(t)) return null;
-  return Number(t);
-}
 
 /**
  * Numeric input that writes every valid keystroke straight to the store (offline-first, no save button)

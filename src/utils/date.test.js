@@ -1,6 +1,7 @@
 import {
   addDays,
   diffDays,
+  formatDate,
   formatDayMonth,
   formatTimeOfDay,
   parseDateKey,
@@ -78,5 +79,12 @@ describe('formatDayMonth', () => {
     expect(formatDayMonth('2026-12-07')).toBe('7 Dec');
     expect(formatDayMonth(new Date(2026, 0, 31, 23, 30).toISOString())).toBe('31 Jan');
     expect(formatDayMonth(null)).toBe('');
+  });
+});
+
+describe('formatDate', () => {
+  it('includes the year', () => {
+    expect(formatDate('2025-12-07')).toBe('7 Dec 2025');
+    expect(formatDate('nonsense')).toBe('');
   });
 });
