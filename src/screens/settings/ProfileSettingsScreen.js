@@ -13,6 +13,7 @@ import { Chip } from '../../components/ui/Chip';
 import { Screen } from '../../components/ui/Screen';
 import { Stepper } from '../../components/ui/Stepper';
 import { TextField } from '../../components/ui/TextField';
+import { EXPERIENCE_OPTIONS, GOAL_OPTIONS, UNIT_OPTIONS } from '../../constants/training';
 import { ensurePermission } from '../../services/notifications';
 import { syncNow } from '../../services/sync/syncEngine';
 import { useAuthStore } from '../../store/authStore';
@@ -24,10 +25,6 @@ const THEME_OPTIONS = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
-];
-const UNIT_OPTIONS = [
-  { value: 'kg', label: 'kg' },
-  { value: 'lb', label: 'lb' },
 ];
 
 /** 'HH:MM:SS' from Postgres -> 'HH:MM' for editing. */
@@ -71,6 +68,8 @@ export function ProfileSettingsScreen() {
   const themePreference = useSetting('theme');
   const unitSystem = useSetting('unit_system');
   const weeklyTarget = useSetting('weekly_target');
+  const goal = useSetting('goal');
+  const experienceLevel = useSetting('experience_level');
   const remindersOn = useSetting('reminders_enabled');
   const reminderTime = useSetting('reminder_time');
 
@@ -218,6 +217,19 @@ export function ProfileSettingsScreen() {
           max={7}
           onChange={(v) => save({ weekly_target: v })}
           testID="weekly-target"
+        />
+        <AppText variant="label" style={{ marginTop: theme.spacing.md, marginBottom: theme.spacing.sm }}>
+          Main goal
+        </AppText>
+        <ChoiceRow options={GOAL_OPTIONS} value={goal} onSelect={(v) => save({ goal: v })} testIDPrefix="goal" />
+        <AppText variant="label" style={{ marginTop: theme.spacing.md, marginBottom: theme.spacing.sm }}>
+          Experience
+        </AppText>
+        <ChoiceRow
+          options={EXPERIENCE_OPTIONS}
+          value={experienceLevel}
+          onSelect={(v) => save({ experience_level: v })}
+          testIDPrefix="experience"
         />
       </Section>
 
