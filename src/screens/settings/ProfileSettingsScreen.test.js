@@ -145,6 +145,14 @@ describe('ProfileSettingsScreen', () => {
     expect(useSettingsStore.getState().pending.reminders_enabled).toBeUndefined();
   });
 
+  it('lets the user change the goal and experience from onboarding', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('goal-muscle'));
+    await fireEvent.press(screen.getByTestId('experience-advanced'));
+    expect(useSettingsStore.getState().pending).toMatchObject({ goal: 'muscle', experience_level: 'advanced' });
+    expect(screen.getByTestId('goal-muscle').props.accessibilityState.selected).toBe(true);
+  });
+
   it('warns about unsynced changes before signing out', async () => {
     useSyncStore.setState({ pendingCount: 2 });
     const signOut = jest.fn(async () => ({ ok: true }));
