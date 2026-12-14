@@ -25,6 +25,9 @@ module.exports = () => ({
     android: {
       package: 'com.nazifaneloy.gymbuddy',
       versionCode: 1,
+      // Lets the rest-timer alert fire on time (services/notifications.js).
+      // Android 12 uses SCHEDULE_EXACT_ALARM, Android 13+ uses USE_EXACT_ALARM; neither shows a prompt.
+      permissions: ['android.permission.SCHEDULE_EXACT_ALARM', 'android.permission.USE_EXACT_ALARM'],
       adaptiveIcon: {
         backgroundColor: '#E6F4FE',
         foregroundImage: './assets/android-icon-foreground.png',
@@ -49,6 +52,7 @@ module.exports = () => ({
         {
           photosPermission: 'GymBuddy needs access to your photos to save progress pictures.',
           cameraPermission: 'GymBuddy needs camera access to take progress pictures.',
+          microphonePermission: false, // photos only, never video
         },
       ],
       ['expo-notifications', { color: '#2563EB' }],

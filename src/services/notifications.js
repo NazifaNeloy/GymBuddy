@@ -110,9 +110,12 @@ export async function scheduleRestTimerAlert(seconds) {
     identifier: REST_TIMER_ID,
     content: { title: 'Rest is over', body: 'Time for your next set.' },
     trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-      seconds: Math.round(seconds),
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: Date.now() + seconds * 1000,
       channelId: CHANNELS.restTimer,
+      // Android may hold back normal alarms for minutes to save battery, which is useless for a
+      // 90 s rest. Needs USE_EXACT_ALARM (app.config.js). Ignored on iOS.
+      delivery: 'alarmClock',
     },
   });
   return true;
