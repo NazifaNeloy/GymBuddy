@@ -148,6 +148,7 @@ describe('starting and logging an empty workout', () => {
     await fireEvent.press(await screen.findByTestId('resume-workout'));
     expect(await screen.findByTestId('exercise-0-set-1-seconds')).toBeTruthy();
     expect(screen.queryByTestId('exercise-0-set-1-weight')).toBeNull();
+    expect(screen.getByText('Seconds')).toBeTruthy();
   });
 });
 
@@ -167,6 +168,7 @@ describe('when the user chose lb', () => {
 
   it('takes the weight in lb, stores kg and shows the same lb again', async () => {
     expect((await openBench()).props.accessibilityLabel).toBe('Set 1 weight in pounds');
+    expect(within(screen.getByTestId('exercise-0')).getByText('lb')).toBeTruthy(); // column heading
     await fireEvent(weightInput(), 'focus');
     await fireEvent.changeText(weightInput(), '12.5');
     expect(benchSet().weight_kg).toBe(5.67);

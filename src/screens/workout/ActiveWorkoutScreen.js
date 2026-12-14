@@ -9,7 +9,7 @@ import { Banner } from '../../components/ui/Banner';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Screen } from '../../components/ui/Screen';
-import { SetRow } from '../../components/workout/SetRow';
+import { SetRow, SetRowHeader } from '../../components/workout/SetRow';
 import { useResponsive } from '../../hooks/useResponsive';
 import { useExerciseStore } from '../../store/exerciseStore';
 import { useSetting } from '../../store/settingsStore';
@@ -72,6 +72,7 @@ function ExerciseBlock({ group, exercise, history, unit, onAction }) {
       </View>
 
       <View style={{ marginTop: theme.spacing.sm }}>
+        <SetRowHeader tracking={tracking} unit={unit} />
         {group.sets.map((s) => (
           <SetRow
             key={s.id}
