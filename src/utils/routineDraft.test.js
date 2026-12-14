@@ -1,4 +1,5 @@
 import {
+  restSecondsFor,
   addDay,
   addExercises,
   defaultTargets,
@@ -147,5 +148,27 @@ describe('draftFromRoutine', () => {
     ]);
     expect(d).toMatchObject({ id: 'r1', isNew: false, name: 'PPL', description: '', sourceTemplateId: 't1' });
     expect(d.items.map((i) => i.id)).toEqual(['a1', 'a2', 'b']);
+  });
+});
+
+describe('restSecondsFor', () => {
+  const rows = {
+    a: { routine_id: 'r', day_index: 0, exercise_id: 'bench', rest_seconds: 120, deleted_at: null },
+    b: { routine_id: 'r', day_index: 1, exercise_id: 'bench', rest_seconds: 0, deleted_at: null },
+    c: { routine_id: 'r', day_index: 0, exercise_id: 'curl', rest_seconds: 45, deleted_at: 'x' },
+  };
+  const ask = (workout, exerciseId, exercise) => restSecondsFor({ workout, exerciseId, exercise, routineRows: rows });
+  const day = (routine_day_index) => ({ routine_id: 'r', routine_day_index });
+
+  it('uses the rest planned for that routine day, including none', () => {
+    expect(ask(day(0), 'bench', { category: 'compound' })).toBe(120);
+    expect(ask(day(1), 'bench', { category: 'compound' })).toBe(0);
+  });
+
+  it('falls back to the default for the exercise', () => {
+    expect(ask({ routine_id: null, routine_day_index: null }, 'bench', { category: 'compound' })).toBe(90);
+    expect(ask(day(0), 'curl', { category: 'isolation' })).toBe(60); // removed from the routine
+    expect(ask(day(0), 'plank', { tracking: 'duration' })).toBe(60); // added during the workout
+    expect(ask(day(0), 'unknown', undefined)).toBe(90);
   });
 });
