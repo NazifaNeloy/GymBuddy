@@ -85,6 +85,19 @@ describe('ProfileSettingsScreen states', () => {
     await fireEvent.press(screen.getByText('Sync now'));
     expect(syncNow).toHaveBeenCalled();
   });
+
+  it('still lets the user sign out when settings cannot load', async () => {
+    useSettingsStore.setState({ profile: null });
+    useSyncStore.setState({ lastError: 'Network down', pendingCount: 1 });
+    const signOut = jest.fn(async () => ({ ok: true }));
+    useAuthStore.setState({ signOut });
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('sign-out'));
+    await waitFor(() => expect(signOut).toHaveBeenCalled());
+    expect(confirmAction).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining("1 change hasn't synced yet") })
+    );
+  });
 });
 
 describe('ProfileSettingsScreen', () => {
@@ -130,6 +143,14 @@ describe('ProfileSettingsScreen', () => {
     await fireEvent.press(screen.getByTestId('reminders-toggle'));
     expect(await screen.findByText(/Turn them on in your phone settings/)).toBeTruthy();
     expect(useSettingsStore.getState().pending.reminders_enabled).toBeUndefined();
+  });
+
+  it('lets the user change the goal and experience from onboarding', async () => {
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('goal-muscle'));
+    await fireEvent.press(screen.getByTestId('experience-advanced'));
+    expect(useSettingsStore.getState().pending).toMatchObject({ goal: 'muscle', experience_level: 'advanced' });
+    expect(screen.getByTestId('goal-muscle').props.accessibilityState.selected).toBe(true);
   });
 
   it('warns about unsynced changes before signing out', async () => {

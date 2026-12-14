@@ -55,8 +55,9 @@ function describe(error) {
   return error?.message || 'Sync failed';
 }
 
-let running = null;
-let rerun = false;
+let running = null; // promise of the pass under way
+let runningPulls = false; // whether that pass also pulls
+let rerun = null; // { pullData } of the pass to run after it, or null
 
 async function push(now) {
   let pushed = 0;
@@ -97,12 +98,17 @@ async function pull() {
 /**
  * Run one sync pass. Concurrent calls share the running pass and schedule one more afterwards.
  * Never throws; the result and errors are reported through useSyncStore.
+ *
+ * `lastSyncedAt` means "this phone has the server's data", so only a pass that pulled sets it.
+ * Screens rely on that to tell an empty account from one that has not downloaded yet.
  */
 export function syncNow({ now = Date.now(), pullData = true } = {}) {
   if (running) {
-    rerun = true;
+    // A pull under way already serves this caller; a push-only pass does not.
+    rerun = { pullData: Boolean(rerun?.pullData || (pullData && !runningPulls)) };
     return running;
   }
+  runningPulls = pullData;
   const status = useSyncStore.getState();
   status.set({ isSyncing: true });
 
@@ -113,9 +119,11 @@ export function syncNow({ now = Date.now(), pullData = true } = {}) {
       if (pushed.offline) {
         result = { ok: false, offline: true };
         status.set({ lastError: describe(pushed.error) });
-      } else {
-        if (pullData) await pull();
+      } else if (pullData) {
+        await pull();
         status.set({ lastSyncedAt: new Date(now).toISOString(), lastError: null });
+      } else if (useSyncStore.getState().lastSyncedAt) {
+        status.set({ lastError: null }); // before the first pull, its error still stands
       }
     } catch (error) {
       result = { ok: false, offline: isNetworkError(error) };
@@ -126,8 +134,11 @@ export function syncNow({ now = Date.now(), pullData = true } = {}) {
       running = null;
     }
     if (rerun) {
-      rerun = false;
-      return syncNow({ pullData: false });
+      const next = rerun;
+      rerun = null;
+      const again = await syncNow(next);
+      // A push-only pass with nothing to send always succeeds; don't let it hide a failure.
+      return next.pullData || result.ok ? again : result;
     }
     return result;
   })();

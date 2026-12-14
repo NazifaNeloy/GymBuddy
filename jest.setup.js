@@ -26,7 +26,7 @@ jest.mock('expo-notifications', () => ({
   cancelAllScheduledNotificationsAsync: jest.fn(async () => {}),
   setNotificationChannelAsync: jest.fn(async () => null),
   AndroidImportance: { DEFAULT: 3, HIGH: 4 },
-  SchedulableTriggerInputTypes: { DAILY: 'daily', TIME_INTERVAL: 'timeInterval' },
+  SchedulableTriggerInputTypes: { DAILY: 'daily', DATE: 'date' },
 }));
 
 // SafeAreaProvider renders nothing until it measures insets; use the library's mock.

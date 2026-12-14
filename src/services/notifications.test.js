@@ -95,13 +95,15 @@ describe('daily reminder', () => {
 });
 
 describe('rest timer alert', () => {
-  it('schedules a one-off alert after the remaining seconds, replacing the old one', async () => {
+  it('schedules an on-time alert for when rest ends, replacing the old one', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
     await expect(scheduleRestTimerAlert(89.6)).resolves.toBe(true);
+    now.mockRestore();
     expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith(REST_TIMER_ID);
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
       expect.objectContaining({
         identifier: REST_TIMER_ID,
-        trigger: { type: 'timeInterval', seconds: 90, channelId: CHANNELS.restTimer },
+        trigger: { type: 'date', date: 1_089_600, channelId: CHANNELS.restTimer, delivery: 'alarmClock' },
       })
     );
   });

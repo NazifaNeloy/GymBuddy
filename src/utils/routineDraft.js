@@ -81,6 +81,22 @@ export function defaultTargets(exercise) {
   return { targetSets: 3, repsMin: 8, repsMax: 12, restSeconds: 90 };
 }
 
+/**
+ * Seconds of rest after a set: what the routine day asks for, or the default for the exercise
+ * when it isn't part of one (quick workouts, or an exercise added along the way).
+ */
+export function restSecondsFor({ workout, exerciseId, exercise, routineRows }) {
+  const planned = Object.values(routineRows).find(
+    (r) =>
+      workout.routine_id &&
+      !r.deleted_at &&
+      r.routine_id === workout.routine_id &&
+      r.day_index === workout.routine_day_index &&
+      r.exercise_id === exerciseId
+  );
+  return planned?.rest_seconds ?? defaultTargets(exercise).restSeconds;
+}
+
 /** Append exercises to a day, skipping ones already in that day. */
 export function addExercises(draft, dayIndex, exercises) {
   const present = new Set(itemsForDay(draft, dayIndex).map((i) => i.exerciseId));

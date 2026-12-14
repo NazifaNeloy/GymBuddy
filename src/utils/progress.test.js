@@ -1,4 +1,4 @@
-import { e1rmByExercise, recordsByExercise, weeklyVolume } from './progress';
+import { e1rmByExercise, recordsByExercise, weekOverview, weeklyVolume } from './progress';
 
 // Local-time dates, so the tests do not depend on the machine's timezone.
 const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).toISOString();
@@ -110,5 +110,33 @@ describe('recordsByExercise', () => {
     expect(groups.map((g) => g.exerciseId)).toEqual(['squat', 'bench']);
     expect(groups[1].achievedAt).toBe('2026-12-05T00:00:00.000Z');
     expect(Object.keys(groups[1].records)).toEqual(['max_weight', 'max_reps']);
+  });
+});
+
+describe('weekOverview', () => {
+  it('marks trained days from Monday to Sunday and totals the week', () => {
+    const state = {
+      workouts: byId([
+        workout('mon', at(2026, 12, 7)),
+        workout('monAgain', at(2026, 12, 7, 18)),
+        workout('sun', at(2026, 12, 13)),
+        workout('lastWeek', at(2026, 12, 6)),
+        workout('active', null, { started_at: at(2026, 12, 9) }),
+      ]),
+      sets: byId([
+        set('a', 'mon', 'bench', 100, 5),
+        set('warm', 'mon', 'bench', 40, 10, { is_warmup: true }),
+        set('b', 'sun', 'bench', 60, 10),
+        set('c', 'lastWeek', 'bench', 50, 10),
+      ]),
+    };
+    const week = weekOverview(state, { now: NOW });
+    expect(week).toMatchObject({ workoutCount: 3, setCount: 2, volumeKg: 1100 });
+    expect(week.days[0]).toEqual({ date: '2026-12-07', trained: true });
+    expect(week.days.map((d) => d.trained)).toEqual([true, false, false, false, false, false, true]);
+  });
+
+  it('is all zeros without workouts', () => {
+    expect(weekOverview({ workouts: {}, sets: {} }, { now: NOW })).toMatchObject({ workoutCount: 0, setCount: 0, volumeKg: 0 });
   });
 });

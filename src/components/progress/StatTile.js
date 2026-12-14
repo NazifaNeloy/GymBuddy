@@ -2,7 +2,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { AppText } from '../ui/AppText';
 import { Card } from '../ui/Card';
 
-/** One headline number with a label and a line of context. */
+/** One headline number with a label and, optionally, a line of context. */
 export function StatTile({ label, value, detail, testID, style }) {
   const theme = useTheme();
   return (
@@ -11,9 +11,11 @@ export function StatTile({ label, value, detail, testID, style }) {
         {label}
       </AppText>
       <AppText variant="title">{value}</AppText>
-      <AppText variant="caption" color="textMuted">
-        {detail}
-      </AppText>
+      {detail ? (
+        <AppText variant="caption" color="textMuted">
+          {detail}
+        </AppText>
+      ) : null}
     </Card>
   );
 }
