@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { SignOutButton } from '../../components/settings/SignOutButton';
 import { EmptyState } from '../../components/states/EmptyState';
 import { ErrorState } from '../../components/states/ErrorState';
 import { LoadingState } from '../../components/states/LoadingState';
@@ -18,8 +19,6 @@ import { useAuthStore } from '../../store/authStore';
 import { DISPLAY_NAME_MAX, useSetting, useSettingsStore } from '../../store/settingsStore';
 import { useSyncStore } from '../../store/syncStore';
 import { useTheme } from '../../theme/ThemeProvider';
-import { confirmAction } from '../../utils/confirm';
-import { plural } from '../../utils/format';
 
 const THEME_OPTIONS = [
   { value: 'system', label: 'System' },
@@ -76,13 +75,10 @@ export function ProfileSettingsScreen() {
   const reminderTime = useSetting('reminder_time');
 
   const email = useAuthStore((s) => s.user?.email);
-  const authPending = useAuthStore((s) => s.pending);
   const authError = useAuthStore((s) => s.error);
-  const signOut = useAuthStore((s) => s.signOut);
 
   const isSyncing = useSyncStore((s) => s.isSyncing);
   const syncError = useSyncStore((s) => s.lastError);
-  const pendingCount = useSyncStore((s) => s.pendingCount);
 
   // Text drafts follow the saved value when it changes (e.g. a pull from another device).
   const [nameDraft, setNameDraft] = useState(displayName ?? '');
@@ -104,17 +100,23 @@ export function ProfileSettingsScreen() {
   // Hooks above; early states below.
   const hasSettings = profile !== null || Object.keys(pending).length > 0;
   if (!hasSettings && isSyncing) return <LoadingState message="Loading your settings…" />;
-  if (!hasSettings && syncError) {
-    return <ErrorState title="Couldn't load your settings" message={syncError} onRetry={() => syncNow()} />;
-  }
   if (!hasSettings) {
+    // This is the only place to sign out, so the button stays even when settings can't load.
     return (
-      <EmptyState
-        title="Settings aren't on this phone yet"
-        message="They download when you're online. Your changes are saved here as soon as you make them."
-        actionLabel="Sync now"
-        onAction={() => syncNow()}
-      />
+      <Screen width="form" testID="profile-no-settings">
+        {syncError ? (
+          <ErrorState title="Couldn't load your settings" message={syncError} onRetry={() => syncNow()} />
+        ) : (
+          <EmptyState
+            title="Settings aren't on this phone yet"
+            message="They download when you're online. Your changes are saved here as soon as you make them."
+            actionLabel="Sync now"
+            onAction={() => syncNow()}
+          />
+        )}
+        <Banner tone="error" message={authError} testID="auth-error" />
+        <SignOutButton />
+      </Screen>
     );
   }
 
@@ -155,19 +157,6 @@ export function ProfileSettingsScreen() {
     save({ reminders_enabled: next });
   }
 
-  async function handleSignOut() {
-    const confirmed = await confirmAction({
-      title: 'Sign out?',
-      message:
-        pendingCount > 0
-          ? `${plural(pendingCount, 'change')} haven't synced yet and will be lost if you sign out.`
-          : 'You can sign back in at any time to see your workouts.',
-      confirmLabel: 'Sign out',
-      destructive: true,
-    });
-    if (confirmed) await signOut();
-  }
-
   return (
     <Screen testID="profile-settings-screen">
       <AppText variant="title" accessibilityRole="header">
@@ -197,13 +186,7 @@ export function ProfileSettingsScreen() {
           onBlur={saveName}
           testID="display-name-input"
         />
-        <Button
-          title="Sign out"
-          variant="secondary"
-          loading={authPending === 'signOut'}
-          onPress={handleSignOut}
-          testID="sign-out"
-        />
+        <SignOutButton />
       </Section>
 
       <Section title="Appearance" testID="appearance-section">
