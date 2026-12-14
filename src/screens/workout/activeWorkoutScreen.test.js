@@ -1,15 +1,18 @@
 import { NavigationContainer } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import * as Notifications from 'expo-notifications';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { WorkoutStack } from '../../navigation/WorkoutStack';
 import * as queue from '../../services/sync/queue';
 import { useAuthStore } from '../../store/authStore';
 import { useExerciseStore } from '../../store/exerciseStore';
+import { useRestTimerStore } from '../../store/restTimerStore';
 import { useRoutineStore } from '../../store/routineStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import { selectActiveWorkout, selectHistory, useWorkoutStore } from '../../store/workoutStore';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { confirmAction } from '../../utils/confirm';
+import { getRemainingSeconds } from '../../utils/restTimer';
 import { fetchExercises } from '../../services/supabase/repositories/exercises';
 
 jest.mock('../../services/sync/syncEngine', () => ({
@@ -76,10 +79,12 @@ async function renderWorkout() {
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  Notifications.getPermissionsAsync.mockResolvedValue({ status: 'granted' });
   await AsyncStorage.clear();
   queue.__resetForTests();
   useWorkoutStore.getState().reset();
   useRoutineStore.getState().reset();
+  await useRestTimerStore.getState().clear();
   useSettingsStore.getState().reset();
   useRoutineStore.setState({
     routines: { tpl: template },
@@ -114,8 +119,9 @@ describe('starting and logging an empty workout', () => {
 
     await fireEvent.press(screen.getByTestId('finish-workout'));
     expect(confirmAction).toHaveBeenCalledWith(expect.objectContaining({ title: 'Finish workout?' }));
-    await screen.findByTestId('routine-list-screen');
-    expect(screen.getByTestId('start-empty-workout')).toBeTruthy(); // nothing in progress any more
+    await screen.findByTestId('workout-summary-screen');
+    expect(selectActiveWorkout(workoutState())).toBeNull();
+    expect(useRestTimerStore.getState().timer.status).toBe('idle'); // no rest after the last set
 
     const [done] = selectHistory(workoutState());
     expect(done).toMatchObject({ name: 'Quick workout', user_id: USER });
@@ -209,6 +215,85 @@ describe('starting from a routine', () => {
     expect(screen.getByTestId('stat-sets')).toHaveTextContent('0/3');
     expect(screen.getByTestId('exercise-0-set-1-reps').props.value).toBe('8');
     expect(selectActiveWorkout(workoutState())).toMatchObject({ routine_id: 'tpl', name: 'Full Body' });
+  });
+});
+
+describe('rest timer', () => {
+  const rest = () => useRestTimerStore.getState();
+  const start = async () => {
+    const id = await workoutState().startWorkout({ routineId: 'tpl', dayIndex: 0 }, { userId: USER });
+    await renderWorkout();
+    await fireEvent.press(await screen.findByTestId('resume-workout'));
+    await screen.findByTestId('active-workout-screen');
+    return id;
+  };
+
+  it('starts the rest planned in the routine when a set is ticked', async () => {
+    const id = await start();
+    expect(screen.queryByTestId('rest-timer')).toBeNull();
+    await fireEvent.press(screen.getByTestId('exercise-0-set-1-done'));
+    expect(screen.getByTestId('rest-remaining')).toHaveTextContent('1:30');
+    expect(rest()).toMatchObject({ workoutId: id, alertScheduled: true });
+  });
+
+  it('stops when that set is unticked, but not when an earlier one is', async () => {
+    await start();
+    await fireEvent.press(screen.getByTestId('exercise-0-set-1-done'));
+    await fireEvent.press(screen.getByTestId('exercise-0-set-2-done'));
+    await fireEvent.press(screen.getByTestId('exercise-0-set-1-done'));
+    expect(screen.getByTestId('rest-timer')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('exercise-0-set-2-done'));
+    expect(screen.queryByTestId('rest-timer')).toBeNull();
+  });
+
+  it('can be paused, extended and skipped', async () => {
+    await start();
+    await fireEvent.press(screen.getByTestId('exercise-0-set-1-done'));
+    await fireEvent.press(screen.getByTestId('rest-pause'));
+    expect(screen.getByText('Rest paused')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('rest-add'));
+    expect(getRemainingSeconds(rest().timer)).toBeGreaterThan(100);
+    await fireEvent.press(screen.getByText('Resume'));
+    expect(rest().timer.status).toBe('running');
+    await fireEvent.press(screen.getByTestId('rest-skip'));
+    expect(screen.queryByTestId('rest-timer')).toBeNull();
+  });
+
+  it('says when rest is over, even if it ended while the app was closed', async () => {
+    const id = await start();
+    await act(async () => {
+      useRestTimerStore.setState({
+        workoutId: id,
+        timer: { status: 'running', totalSeconds: 90, startedAtMs: Date.now() - 120_000, endsAtMs: Date.now() - 30_000, remainingMs: 90_000 },
+      });
+    });
+    expect(screen.getByText('Rest is over')).toBeTruthy();
+    expect(screen.queryByTestId('rest-pause')).toBeNull();
+  });
+
+  it('does not show a rest left over from another workout', async () => {
+    await start();
+    await act(async () => rest().start({ workoutId: 'another', setId: 'x', seconds: 60 }));
+    expect(screen.queryByTestId('rest-timer')).toBeNull();
+  });
+
+  it('offers alerts instead of prompting, and schedules one once allowed', async () => {
+    Notifications.getPermissionsAsync.mockResolvedValue({ status: 'undetermined', canAskAgain: true });
+    await start();
+    await fireEvent.press(screen.getByTestId('exercise-0-set-1-done'));
+    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+
+    const offer = await screen.findByTestId('rest-allow-alerts');
+    Notifications.requestPermissionsAsync.mockImplementationOnce(async () => {
+      Notifications.getPermissionsAsync.mockResolvedValue({ status: 'granted' });
+      return { status: 'granted' };
+    });
+    await fireEvent.press(offer);
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ content: expect.objectContaining({ title: 'Rest is over' }) })
+    );
+    expect(screen.queryByTestId('rest-allow-alerts')).toBeNull();
   });
 });
 

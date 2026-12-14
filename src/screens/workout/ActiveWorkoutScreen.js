@@ -9,9 +9,13 @@ import { Banner } from '../../components/ui/Banner';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Screen } from '../../components/ui/Screen';
+import { RestTimer } from '../../components/workout/RestTimer';
 import { SetRow, SetRowHeader } from '../../components/workout/SetRow';
+import { useNow } from '../../hooks/useNow';
 import { useResponsive } from '../../hooks/useResponsive';
 import { useExerciseStore } from '../../store/exerciseStore';
+import { useRestTimerStore } from '../../store/restTimerStore';
+import { useRoutineStore } from '../../store/routineStore';
 import { useSetting } from '../../store/settingsStore';
 import {
   previousSets,
@@ -23,26 +27,15 @@ import {
 import { useTheme } from '../../theme/ThemeProvider';
 import { confirmAction } from '../../utils/confirm';
 import { formatElapsed, plural } from '../../utils/format';
-import { formatLoggedWeight, formatVolume } from '../../utils/units';
+import { restSecondsFor } from '../../utils/routineDraft';
+import { describeSet } from '../../utils/setText';
+import { formatVolume } from '../../utils/units';
 
 const SAVE_ERROR = "Couldn't save that on this phone. Please try again.";
 
-/** Re-render once a second for the elapsed timer. */
-function useNow(intervalMs = 1000) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
-}
-
 function lastTimeLabel(sets, tracking, unit) {
   const best = sets.find((s) => !s.is_warmup) ?? sets[0];
-  if (!best) return null;
-  if (tracking === 'duration') return `Last time: ${best.duration_seconds ?? 0} sec`;
-  if (tracking === 'bodyweight_reps') return `Last time: ${best.reps} reps`;
-  return `Last time: ${formatLoggedWeight(best.weight_kg, unit)} × ${best.reps}`;
+  return best ? `Last time: ${describeSet(best, tracking, unit)}` : null;
 }
 
 function ExerciseBlock({ group, exercise, history, unit, onAction }) {
@@ -168,13 +161,30 @@ export function ActiveWorkoutScreen({ navigation, route }) {
     }
   };
 
+  /** Tick a set: rest starts. Untick it (a mis-tap): the rest it started stops. */
+  const toggleSet = async (set) => {
+    const done = await run(() => actions.toggleSetComplete(set.id));
+    const rest = useRestTimerStore.getState();
+    if (done === false) rest.clearForSet(set.id);
+    if (done) {
+      const seconds = restSecondsFor({
+        workout,
+        exerciseId: set.exercise_id,
+        exercise: exerciseById[set.exercise_id],
+        routineRows: useRoutineStore.getState().routineExercises,
+      });
+      rest.start({ workoutId: workout.id, setId: set.id, seconds });
+    }
+  };
+
   const onAction = async (type, target, extra) => {
     switch (type) {
       case 'updateSet':
         return run(() => actions.updateSet(target.id, extra));
       case 'toggle':
-        return run(() => actions.toggleSetComplete(target.id));
+        return toggleSet(target);
       case 'removeSet':
+        useRestTimerStore.getState().clearForSet(target.id);
         return run(() => actions.removeSet(target.id));
       case 'addSet':
         return run(() => actions.addSet(workout.id, target.exerciseOrder));
@@ -213,6 +223,7 @@ export function ActiveWorkoutScreen({ navigation, route }) {
       }));
     if (!ok) return;
     setBusy(true);
+    useRestTimerStore.getState().clear();
     await run(() => actions.discardWorkout(workout.id));
     setBusy(false);
     navigation.popToTop();
@@ -242,10 +253,13 @@ export function ActiveWorkoutScreen({ navigation, route }) {
     setBusy(true);
     const result = await run(() => actions.finishWorkout(workout.id));
     setBusy(false);
-    if (result?.ok) navigation.popToTop();
+    if (!result?.ok) return;
+    useRestTimerStore.getState().clear();
+    navigation.replace('WorkoutSummary', { workoutId: workout.id, newRecords: result.newRecords });
   };
 
   // ---- states ----
+  if (!workout && busy) return <LoadingState message="Saving…" />; // finishing or discarding
   if (!workout) {
     return (
       <EmptyState
@@ -334,13 +348,10 @@ export function ActiveWorkoutScreen({ navigation, route }) {
           },
         ]}
       >
-        <Button
-          title="Finish workout"
-          onPress={finish}
-          loading={busy}
-          testID="finish-workout"
-          style={{ width: '100%', maxWidth: theme.layout.formMaxWidth, alignSelf: 'center' }}
-        />
+        <View style={{ width: '100%', maxWidth: theme.layout.formMaxWidth, alignSelf: 'center' }}>
+          <RestTimer workoutId={workout.id} />
+          <Button title="Finish workout" onPress={finish} loading={busy} testID="finish-workout" />
+        </View>
       </View>
     </View>
   );

@@ -9,6 +9,7 @@ import { RootNavigator } from './navigation/RootNavigator';
 import { useAuthStore } from './store/authStore';
 import { useBodyStatsStore } from './store/bodyStatsStore';
 import { useExerciseStore } from './store/exerciseStore';
+import { useRestTimerStore } from './store/restTimerStore';
 import { useRoutineStore } from './store/routineStore';
 import { useSetting, useSettingsStore } from './store/settingsStore';
 import { useSyncStore } from './store/syncStore';
@@ -43,6 +44,7 @@ function AppContent() {
     useExerciseStore.getState().reset();
     useRoutineStore.getState().reset();
     useWorkoutStore.getState().reset();
+    useRestTimerStore.getState().clear();
     useBodyStatsStore.getState().reset();
     useSettingsStore.getState().reset();
     clearSignedUrlCache();

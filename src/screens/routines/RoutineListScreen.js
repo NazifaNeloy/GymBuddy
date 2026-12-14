@@ -31,75 +31,12 @@ function Grid({ children }) {
   );
 }
 
-export function RoutineListScreen({ navigation }) {
+/** The user's routines, then the starter routines to copy from. */
+function RoutineLists({ mine, templates, counts, navigation }) {
   const theme = useTheme();
-  const routines = useRoutineStore((s) => s.routines);
-  const routineExercises = useRoutineStore((s) => s.routineExercises);
-  const status = useRoutineStore((s) => s.status);
-  const error = useRoutineStore((s) => s.error);
-  const load = useRoutineStore((s) => s.load);
-  const loadExercises = useExerciseStore((s) => s.load);
-  const workouts = useWorkoutStore((s) => s.workouts);
-  const active = useMemo(() => selectActiveWorkout({ workouts }), [workouts]);
-  const [startError, setStartError] = useState(null);
-
-  useEffect(() => {
-    load();
-    loadExercises(); // the builder needs exercise names
-  }, [load, loadExercises]);
-
-  const mine = useMemo(() => selectMyRoutines({ routines }), [routines]);
-  const templates = useMemo(() => selectTemplates({ routines }), [routines]);
-  const counts = useMemo(() => {
-    const c = {};
-    Object.values(routineExercises).forEach((r) => {
-      if (!r.deleted_at) c[r.routine_id] = (c[r.routine_id] ?? 0) + 1;
-    });
-    return c;
-  }, [routineExercises]);
-
-  const hasAny = mine.length + templates.length > 0;
-  if (!hasAny && (status === 'idle' || status === 'loading')) return <LoadingState message="Loading routines…" />;
-  if (!hasAny && status === 'error') return <ErrorState title="Couldn't load routines" message={error} onRetry={load} />;
-
   const newRoutine = () => navigation.navigate('RoutineBuilder', {});
-  const startEmpty = async () => {
-    setStartError(null);
-    try {
-      await useWorkoutStore.getState().startWorkout();
-      navigation.navigate('ActiveWorkout');
-    } catch {
-      setStartError("Couldn't start a workout on this phone. Please try again.");
-    }
-  };
-
   return (
-    <Screen testID="routine-list-screen">
-      <OfflineBanner message="You're offline. Changes are saved on this phone and will sync later." />
-      <Banner tone="error" message={startError} />
-      {active ? (
-        <Card
-          onPress={() => navigation.navigate('ActiveWorkout')}
-          accessibilityLabel={`Workout in progress: ${active.name}. Resume`}
-          testID="resume-workout"
-          style={{ marginBottom: theme.spacing.xl, borderColor: theme.colors.primary, borderWidth: 2 }}
-        >
-          <AppText variant="caption" color="primary">
-            Workout in progress
-          </AppText>
-          <AppText variant="heading">{active.name}</AppText>
-          <AppText variant="label" color="primary" style={{ marginTop: theme.spacing.xs }}>
-            Resume →
-          </AppText>
-        </Card>
-      ) : (
-        <Button
-          title="Start empty workout"
-          onPress={startEmpty}
-          testID="start-empty-workout"
-          style={{ marginBottom: theme.spacing.xl }}
-        />
-      )}
+    <>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <AppText variant="title" accessibilityRole="header">
           My routines
@@ -150,6 +87,84 @@ export function RoutineListScreen({ navigation }) {
           </Grid>
         </>
       ) : null}
+    </>
+  );
+}
+
+export function RoutineListScreen({ navigation }) {
+  const theme = useTheme();
+  const routines = useRoutineStore((s) => s.routines);
+  const routineExercises = useRoutineStore((s) => s.routineExercises);
+  const status = useRoutineStore((s) => s.status);
+  const error = useRoutineStore((s) => s.error);
+  const load = useRoutineStore((s) => s.load);
+  const loadExercises = useExerciseStore((s) => s.load);
+  const workouts = useWorkoutStore((s) => s.workouts);
+  const active = useMemo(() => selectActiveWorkout({ workouts }), [workouts]);
+  const [startError, setStartError] = useState(null);
+
+  useEffect(() => {
+    load();
+    loadExercises(); // the builder needs exercise names
+  }, [load, loadExercises]);
+
+  const mine = useMemo(() => selectMyRoutines({ routines }), [routines]);
+  const templates = useMemo(() => selectTemplates({ routines }), [routines]);
+  const counts = useMemo(() => {
+    const c = {};
+    Object.values(routineExercises).forEach((r) => {
+      if (!r.deleted_at) c[r.routine_id] = (c[r.routine_id] ?? 0) + 1;
+    });
+    return c;
+  }, [routineExercises]);
+
+  const hasAny = mine.length + templates.length > 0;
+  // Only this part waits for the download: starting or resuming a workout never depends on the network.
+  let routineContent = <RoutineLists mine={mine} templates={templates} counts={counts} navigation={navigation} />;
+  if (!hasAny && (status === 'idle' || status === 'loading')) {
+    routineContent = <LoadingState message="Loading routines…" />;
+  } else if (!hasAny && status === 'error') {
+    routineContent = <ErrorState title="Couldn't load routines" message={error} onRetry={load} />;
+  }
+
+  const startEmpty = async () => {
+    setStartError(null);
+    try {
+      await useWorkoutStore.getState().startWorkout();
+      navigation.navigate('ActiveWorkout');
+    } catch {
+      setStartError("Couldn't start a workout on this phone. Please try again.");
+    }
+  };
+
+  return (
+    <Screen testID="routine-list-screen">
+      <OfflineBanner message="You're offline. Changes are saved on this phone and will sync later." />
+      <Banner tone="error" message={startError} />
+      {active ? (
+        <Card
+          onPress={() => navigation.navigate('ActiveWorkout')}
+          accessibilityLabel={`Workout in progress: ${active.name}. Resume`}
+          testID="resume-workout"
+          style={{ marginBottom: theme.spacing.xl, borderColor: theme.colors.primary, borderWidth: 2 }}
+        >
+          <AppText variant="caption" color="primary">
+            Workout in progress
+          </AppText>
+          <AppText variant="heading">{active.name}</AppText>
+          <AppText variant="label" color="primary" style={{ marginTop: theme.spacing.xs }}>
+            Resume →
+          </AppText>
+        </Card>
+      ) : (
+        <Button
+          title="Start empty workout"
+          onPress={startEmpty}
+          testID="start-empty-workout"
+          style={{ marginBottom: theme.spacing.xl }}
+        />
+      )}
+      {routineContent}
     </Screen>
   );
 }
