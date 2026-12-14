@@ -152,7 +152,7 @@ describe('Progress screen', () => {
     await renderProgress();
     expect(screen.getByTestId('volume-chart-value')).toHaveTextContent('1,984 lb');
     expect(screen.getByTestId('e1rm-chart-value')).toHaveTextContent('265 lb');
-    expect(within(screen.getByTestId('record-bench')).getByText('198 lb × 10')).toBeTruthy();
+    expect(within(screen.getByTestId('record-bench')).getByText('198.4 lb × 10')).toBeTruthy();
   });
 
   it('explains missing strength data and records for bodyweight-only training', async () => {
