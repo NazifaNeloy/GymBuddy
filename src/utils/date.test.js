@@ -2,6 +2,7 @@ import {
   addDays,
   diffDays,
   formatDate,
+  formatWeekday,
   formatDayMonth,
   formatTimeOfDay,
   parseDateKey,
@@ -86,5 +87,13 @@ describe('formatDate', () => {
   it('includes the year', () => {
     expect(formatDate('2025-12-07')).toBe('7 Dec 2025');
     expect(formatDate('nonsense')).toBe('');
+  });
+});
+
+describe('formatWeekday', () => {
+  it('names the local weekday', () => {
+    expect(formatWeekday('2026-12-07')).toBe('Monday');
+    expect(formatWeekday(new Date(2026, 11, 13, 23, 30))).toBe('Sunday');
+    expect(formatWeekday('nonsense')).toBe('');
   });
 });

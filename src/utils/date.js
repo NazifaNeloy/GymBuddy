@@ -102,6 +102,14 @@ export function formatTimeOfDay({ hour, minute }) {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** Weekday name of a local date: '2026-12-07' -> 'Monday'. Empty string if invalid. */
+export function formatWeekday(input) {
+  const date = parseDateKey(toDateKey(input));
+  return date ? WEEKDAYS[date.getDay()] : '';
+}
+
 /** Short local date for labels: '2026-12-07' -> '7 Dec'. Empty string if invalid. */
 export function formatDayMonth(input) {
   const date = parseDateKey(toDateKey(input));
