@@ -1,4 +1,4 @@
-import { formatNumber } from './format';
+import { formatNumber, formatThousands } from './format';
 
 export const LB_PER_KG = 2.20462262185;
 export const MAX_WEIGHT_KG = 1000;
@@ -64,6 +64,28 @@ export function formatWeight(kg, unit = 'kg', { includeUnit = true } = {}) {
   const display = toDisplayWeight(kg, u) ?? 0;
   const num = formatNumber(display);
   return includeUnit ? `${num} ${u}` : num;
+}
+
+/**
+ * A logged set's weight in the display unit, fine enough to give back exactly what was typed:
+ * 0.01 kg, or 0.05 lb so 2.5 and 1.25 lb plates survive the trip through kg.
+ * Use this for weights someone lifted; toDisplayWeight is for estimates and charts.
+ */
+export function toLoggedWeight(kg, unit = 'kg') {
+  if (kg === null || kg === undefined || kg === '') return null;
+  const n = Number(kg);
+  if (!Number.isFinite(n)) return null;
+  return normalizeUnitSystem(unit) === 'lb' ? Math.round(kgToLb(n) * 20) / 20 : Math.round(n * 100) / 100;
+}
+
+export function formatLoggedWeight(kg, unit = 'kg') {
+  return `${formatNumber(toLoggedWeight(kg, unit) ?? 0)} ${normalizeUnitSystem(unit)}`;
+}
+
+/** A volume total (Σ weight × reps, stored in kg) in the display unit: "12,500 kg". */
+export function formatVolume(kg, unit = 'kg') {
+  const u = normalizeUnitSystem(unit);
+  return `${formatThousands(u === 'lb' ? kgToLb(kg) : kg)} ${u}`;
 }
 
 /**

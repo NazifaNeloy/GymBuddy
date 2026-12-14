@@ -9,9 +9,10 @@ import { Banner } from '../../components/ui/Banner';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Screen } from '../../components/ui/Screen';
-import { SetRow } from '../../components/workout/SetRow';
+import { SetRow, SetRowHeader } from '../../components/workout/SetRow';
 import { useResponsive } from '../../hooks/useResponsive';
 import { useExerciseStore } from '../../store/exerciseStore';
+import { useSetting } from '../../store/settingsStore';
 import {
   previousSets,
   selectActiveWorkout,
@@ -21,7 +22,8 @@ import {
 } from '../../store/workoutStore';
 import { useTheme } from '../../theme/ThemeProvider';
 import { confirmAction } from '../../utils/confirm';
-import { formatElapsed, formatNumber, formatThousands, plural } from '../../utils/format';
+import { formatElapsed, plural } from '../../utils/format';
+import { formatLoggedWeight, formatVolume } from '../../utils/units';
 
 const SAVE_ERROR = "Couldn't save that on this phone. Please try again.";
 
@@ -35,19 +37,19 @@ function useNow(intervalMs = 1000) {
   return now;
 }
 
-function lastTimeLabel(sets, tracking) {
+function lastTimeLabel(sets, tracking, unit) {
   const best = sets.find((s) => !s.is_warmup) ?? sets[0];
   if (!best) return null;
   if (tracking === 'duration') return `Last time: ${best.duration_seconds ?? 0} sec`;
   if (tracking === 'bodyweight_reps') return `Last time: ${best.reps} reps`;
-  return `Last time: ${formatNumber(best.weight_kg)} kg × ${best.reps}`;
+  return `Last time: ${formatLoggedWeight(best.weight_kg, unit)} × ${best.reps}`;
 }
 
-function ExerciseBlock({ group, exercise, history, onAction }) {
+function ExerciseBlock({ group, exercise, history, unit, onAction }) {
   const theme = useTheme();
   const tracking = exercise?.tracking ?? 'weight_reps';
   const doneCount = group.sets.filter((s) => s.completed_at).length;
-  const hint = lastTimeLabel(history, tracking);
+  const hint = lastTimeLabel(history, tracking, unit);
   const testID = `exercise-${group.exerciseOrder}`;
 
   return (
@@ -70,11 +72,13 @@ function ExerciseBlock({ group, exercise, history, onAction }) {
       </View>
 
       <View style={{ marginTop: theme.spacing.sm }}>
+        <SetRowHeader tracking={tracking} unit={unit} />
         {group.sets.map((s) => (
           <SetRow
             key={s.id}
             set={s}
             tracking={tracking}
+            unit={unit}
             onChange={(patch) => onAction('updateSet', s, patch)}
             onToggleComplete={() => onAction('toggle', s)}
             onRemove={() => onAction('removeSet', s)}
@@ -103,6 +107,7 @@ export function ActiveWorkoutScreen({ navigation, route }) {
   const { columns, gutter } = useResponsive();
   const now = useNow();
   const { pickedExerciseIds } = route.params ?? {};
+  const unit = useSetting('unit_system');
 
   const workouts = useWorkoutStore((s) => s.workouts);
   const sets = useWorkoutStore((s) => s.sets);
@@ -278,7 +283,7 @@ export function ActiveWorkoutScreen({ navigation, route }) {
         <View style={[styles.stats, { marginBottom: theme.spacing.lg }]} accessible accessibilityRole="summary">
           <Stat label="Time" value={formatElapsed(summary.durationSeconds)} testID="stat-time" />
           <Stat label="Sets done" value={`${doneSets}/${totalSets}`} testID="stat-sets" />
-          <Stat label="Volume" value={`${formatThousands(summary.volumeKg)} kg`} testID="stat-volume" />
+          <Stat label="Volume" value={formatVolume(summary.volumeKg, unit)} testID="stat-volume" />
         </View>
 
         {groups.length === 0 ? (
@@ -297,6 +302,7 @@ export function ActiveWorkoutScreen({ navigation, route }) {
                   group={g}
                   exercise={exerciseById[g.exerciseId]}
                   history={histories[g.exerciseId] ?? []}
+                  unit={unit}
                   onAction={onAction}
                 />
               </View>
