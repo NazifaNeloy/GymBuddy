@@ -4,8 +4,10 @@ import { RootNavigator } from '../../navigation/RootNavigator';
 import * as authService from '../../services/supabase/auth';
 import { authError } from '../../services/supabase/errors';
 import { useAuthStore } from '../../store/authStore';
+import { useSyncStore } from '../../store/syncStore';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 
+jest.mock('../../utils/confirm', () => ({ confirmAction: jest.fn(async () => true) }));
 jest.mock('../../services/supabase/auth', () => ({
   getSession: jest.fn(),
   onAuthStateChange: jest.fn(() => () => {}),
@@ -32,7 +34,11 @@ async function renderApp(state = { status: 'signedOut' }) {
   );
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  useSyncStore.getState().reset();
+  useSyncStore.setState({ lastSyncedAt: '2026-12-01T00:00:00.000Z' }); // Home waits for the first sync
+});
 
 describe('auth gate', () => {
   it('shows a loading state while the session is being restored', async () => {
@@ -44,7 +50,8 @@ describe('auth gate', () => {
     authService.signOut.mockResolvedValue();
     await renderApp({ status: 'signedIn', session, user: session.user });
     expect(screen.getByText('Hi, Nazifa')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+    await fireEvent.press(screen.getByText('Profile'));
+    await fireEvent.press(await screen.findByTestId('sign-out'));
     expect(await screen.findByTestId('login-screen')).toBeTruthy();
   });
 
