@@ -6,6 +6,7 @@ import * as queue from '../../services/sync/queue';
 import { useAuthStore } from '../../store/authStore';
 import { useExerciseStore } from '../../store/exerciseStore';
 import { useRoutineStore } from '../../store/routineStore';
+import { useSettingsStore } from '../../store/settingsStore';
 import { selectActiveWorkout, selectHistory, useWorkoutStore } from '../../store/workoutStore';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { confirmAction } from '../../utils/confirm';
@@ -79,6 +80,7 @@ beforeEach(async () => {
   queue.__resetForTests();
   useWorkoutStore.getState().reset();
   useRoutineStore.getState().reset();
+  useSettingsStore.getState().reset();
   useRoutineStore.setState({
     routines: { tpl: template },
     routineExercises: { 'tpl-1': templateRow },
@@ -146,6 +148,51 @@ describe('starting and logging an empty workout', () => {
     await fireEvent.press(await screen.findByTestId('resume-workout'));
     expect(await screen.findByTestId('exercise-0-set-1-seconds')).toBeTruthy();
     expect(screen.queryByTestId('exercise-0-set-1-weight')).toBeNull();
+  });
+});
+
+describe('when the user chose lb', () => {
+  const openBench = async ({ weight_kg } = {}) => {
+    const id = await workoutState().startWorkout({}, { userId: USER });
+    await workoutState().addExercise(id, 'bench');
+    if (weight_kg) await workoutState().updateSet(benchSet().id, { weight_kg });
+    await renderWorkout();
+    await fireEvent.press(await screen.findByTestId('resume-workout'));
+    return screen.findByTestId('exercise-0-set-1-weight');
+  };
+  const benchSet = () => Object.values(workoutState().sets).find((s) => s.exercise_id === 'bench' && !s.completed_at);
+  const weightInput = () => screen.getByTestId('exercise-0-set-1-weight');
+
+  beforeEach(() => useSettingsStore.setState({ pending: { unit_system: 'lb' } }));
+
+  it('takes the weight in lb, stores kg and shows the same lb again', async () => {
+    expect((await openBench()).props.accessibilityLabel).toBe('Set 1 weight in pounds');
+    await fireEvent(weightInput(), 'focus');
+    await fireEvent.changeText(weightInput(), '12.5');
+    expect(benchSet().weight_kg).toBe(5.67);
+    await fireEvent(weightInput(), 'blur');
+    expect(weightInput().props.value).toBe('12.5');
+  });
+
+  it('does not change a stored weight that was only looked at', async () => {
+    expect((await openBench({ weight_kg: 60 })).props.value).toBe('132.3');
+    await fireEvent(weightInput(), 'focus');
+    await fireEvent(weightInput(), 'blur');
+    expect(benchSet().weight_kg).toBe(60);
+  });
+
+  it('shows volume and the last-time hint in lb', async () => {
+    const before = await workoutState().startWorkout({}, { userId: USER, now: T0 });
+    await workoutState().addExercise(before, 'bench');
+    await workoutState().updateSet(benchSet().id, { weight_kg: 61.23, reps: 8 });
+    await workoutState().toggleSetComplete(benchSet().id);
+    await workoutState().finishWorkout(before);
+
+    await openBench(); // the new set starts from last time's 135 lb × 8
+    expect(screen.getByText(/Last time: 135 lb × 8/)).toBeTruthy();
+    expect(weightInput().props.value).toBe('135');
+    await fireEvent.press(screen.getByTestId('exercise-0-set-1-done'));
+    expect(screen.getByTestId('stat-volume')).toHaveTextContent('1,080 lb');
   });
 });
 

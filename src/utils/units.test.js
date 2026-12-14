@@ -1,5 +1,7 @@
 import {
   formatBodyWeight,
+  formatLoggedWeight,
+  formatVolume,
   formatWeight,
   kgToLb,
   lbToKg,
@@ -8,6 +10,7 @@ import {
   roundDisplayWeight,
   toBodyWeight,
   toDisplayWeight,
+  toLoggedWeight,
   toStorageKg,
 } from './units';
 
@@ -63,6 +66,31 @@ describe('units', () => {
     expect(formatWeight(60, 'lb')).toBe('132 lb');
     expect(formatWeight(60, 'lb', { includeUnit: false })).toBe('132');
     expect(formatWeight(null, 'kg')).toBe('0 kg');
+  });
+});
+
+describe('logged weight', () => {
+  it('gives back exactly what was typed, for every 0.25 lb and 0.25 kg step', () => {
+    for (let quarters = 0; quarters <= 4000; quarters += 1) {
+      const typed = quarters / 4;
+      expect(toLoggedWeight(toStorageKg(typed, 'lb'), 'lb')).toBe(typed);
+      expect(toLoggedWeight(toStorageKg(typed, 'kg'), 'kg')).toBe(typed);
+    }
+  });
+
+  it('formats a set weight without rounding it to a whole pound', () => {
+    expect(formatLoggedWeight(toStorageKg(12.5, 'lb'), 'lb')).toBe('12.5 lb');
+    expect(formatLoggedWeight(61.25, 'kg')).toBe('61.25 kg');
+    expect(formatLoggedWeight(60, 'lb')).toBe('132.3 lb');
+    expect(formatLoggedWeight(null)).toBe('0 kg');
+    expect(toLoggedWeight(null, 'lb')).toBeNull();
+    expect(toLoggedWeight('abc')).toBeNull();
+  });
+
+  it('formats volume totals in either unit', () => {
+    expect(formatVolume(12500)).toBe('12,500 kg');
+    expect(formatVolume(900, 'lb')).toBe('1,984 lb');
+    expect(formatVolume('900', 'lb')).toBe('1,984 lb'); // Postgres numerics can arrive as text
   });
 });
 

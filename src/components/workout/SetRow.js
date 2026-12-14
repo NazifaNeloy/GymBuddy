@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { formatNumber, parseNumber } from '../../utils/format';
+import { toLoggedWeight, toStorageKg } from '../../utils/units';
 import { AppText } from '../ui/AppText';
 
 /**
@@ -62,10 +63,11 @@ function NumberInput({ value, onChange, decimal = false, label, unit, testID }) 
 
 /**
  * One logged set. Layout depends on how the exercise is tracked:
- *  weight_reps: [kg] × [reps] · bodyweight_reps: [reps] · duration: [sec]
+ *  weight_reps: [kg or lb] × [reps] · bodyweight_reps: [reps] · duration: [sec]
+ * Weights are typed and shown in `unit` but always handed to onChange in kg.
  * Tapping the set number toggles warm-up ("W").
  */
-export function SetRow({ set, tracking = 'weight_reps', onChange, onToggleComplete, onRemove, testID }) {
+export function SetRow({ set, tracking = 'weight_reps', unit = 'kg', onChange, onToggleComplete, onRemove, testID }) {
   const theme = useTheme();
   const { colors, radius, spacing, hitTarget } = theme;
   const done = Boolean(set.completed_at);
@@ -109,11 +111,11 @@ export function SetRow({ set, tracking = 'weight_reps', onChange, onToggleComple
         <>
           {tracking === 'weight_reps' ? (
             <NumberInput
-              value={set.weight_kg}
-              onChange={(weight_kg) => onChange({ weight_kg })}
+              value={toLoggedWeight(set.weight_kg, unit)}
+              onChange={(weight) => onChange({ weight_kg: toStorageKg(weight, unit) })}
               decimal
-              label={`${label} weight in kilograms`}
-              unit="kg"
+              label={`${label} weight in ${unit === 'lb' ? 'pounds' : 'kilograms'}`}
+              unit={unit}
               testID={`${id}-weight`}
             />
           ) : null}
