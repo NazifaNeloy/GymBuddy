@@ -135,6 +135,41 @@ describe('pull', () => {
     expect(order).toEqual(['push', 'pull']);
   });
 
+  describe('lastSyncedAt', () => {
+    const target = { table: 'routines', columns: 'id', getCursor: () => null, applyRemote: jest.fn() };
+    beforeEach(() => registerPullTarget(target));
+
+    it('is not set by the extra pass after a failed pull', async () => {
+      pullRows.mockRejectedValue(networkError());
+      // Two parts of the app ask at once, as they do at sign-in.
+      const [first, second] = await Promise.all([syncNow(), syncNow()]);
+      expect(first).toEqual({ ok: false, offline: true });
+      expect(second).toEqual({ ok: false, offline: true });
+      expect(useSyncStore.getState()).toMatchObject({ lastSyncedAt: null, lastError: 'No connection', isSyncing: false });
+    });
+
+    it('is not set by uploading alone, which keeps the first pull error until a pull works', async () => {
+      useSyncStore.setState({ lastError: 'No connection' });
+      await queue.enqueue({ table: 'routines', payload: { id: 'r1' } });
+      await expect(syncNow({ pullData: false })).resolves.toEqual({ ok: true });
+      expect(useSyncStore.getState()).toMatchObject({ pendingCount: 0, lastSyncedAt: null, lastError: 'No connection' });
+      await syncNow();
+      expect(useSyncStore.getState().lastError).toBeNull();
+      expect(useSyncStore.getState().lastSyncedAt).toBeTruthy();
+    });
+
+    it('a full sync asked for during a push-only pass still pulls', async () => {
+      await Promise.all([syncNow({ pullData: false }), syncNow()]);
+      expect(pullRows).toHaveBeenCalledTimes(1);
+      expect(useSyncStore.getState().lastSyncedAt).toBeTruthy();
+    });
+
+    it('two full syncs at once download only once', async () => {
+      await Promise.all([syncNow(), syncNow()]);
+      expect(pullRows).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('reports pull failures without throwing', async () => {
     registerPullTarget({ table: 'routines', columns: 'id', getCursor: () => null, applyRemote: () => {} });
     pullRows.mockRejectedValue(networkError());

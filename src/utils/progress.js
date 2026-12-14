@@ -1,7 +1,8 @@
 import { addDays, startOfWeekKey, toDateKey } from './date';
 import { setE1rm } from './oneRepMax';
+import { extractWorkoutDays } from './streaks';
 
-// Derived numbers for the Progress screen. Pure functions over the workout store's raw maps
+// Derived numbers for the Progress and Home screens. Pure functions over the workout store's raw maps
 // ({ workouts, sets, personalRecords }), so they are cheap to test and to memoize.
 
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -41,6 +42,23 @@ export function weeklyVolume(state, { weeks = 8, now = new Date(), weekStartsOn 
     if (bucket) bucket.volumeKg += (Number(set.weight_kg) || 0) * (Number(set.reps) || 0);
   }
   return [...buckets.values()].map((b) => ({ ...b, volumeKg: round2(b.volumeKg) }));
+}
+
+/**
+ * The current calendar week: its seven days ({ date, trained }), and totals for the workouts
+ * finished in it. Sets and volume leave out warm-ups.
+ */
+export function weekOverview(state, { now = new Date(), weekStartsOn = 1 } = {}) {
+  const [{ weekStart, workoutCount, volumeKg }] = weeklyVolume(state, { weeks: 1, now, weekStartsOn });
+  const trainedDays = new Set(extractWorkoutDays(state.workouts));
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(weekStart, i);
+    return { date, trained: trainedDays.has(date) };
+  });
+  const setCount = workingSets(state).filter(
+    ({ workout }) => startOfWeekKey(workout.ended_at, weekStartsOn) === weekStart
+  ).length;
+  return { days, workoutCount, setCount, volumeKg };
 }
 
 /**

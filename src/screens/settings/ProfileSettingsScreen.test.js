@@ -85,6 +85,19 @@ describe('ProfileSettingsScreen states', () => {
     await fireEvent.press(screen.getByText('Sync now'));
     expect(syncNow).toHaveBeenCalled();
   });
+
+  it('still lets the user sign out when settings cannot load', async () => {
+    useSettingsStore.setState({ profile: null });
+    useSyncStore.setState({ lastError: 'Network down', pendingCount: 1 });
+    const signOut = jest.fn(async () => ({ ok: true }));
+    useAuthStore.setState({ signOut });
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('sign-out'));
+    await waitFor(() => expect(signOut).toHaveBeenCalled());
+    expect(confirmAction).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining("1 change hasn't synced yet") })
+    );
+  });
 });
 
 describe('ProfileSettingsScreen', () => {
