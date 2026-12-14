@@ -11,7 +11,7 @@ Supabase OAuth callback: `https://ndgnpkjvmspgdsrifxbe.supabase.co/auth/v1/callb
   - `gymbuddy://**` (development and release builds)
   - `exp://**` (Expo Go during development)
   - `http://localhost:8081/**` (web dev server)
-  - later: `https://<your-vercel-app>.vercel.app/**`
+  - `https://gymbuddy-mocha.vercel.app/**` (live web demo; without it Google sign-in there returns to `gymbuddy://`)
 
 ## 2. Supabase → Authentication → Sign In / Providers → Email
 
