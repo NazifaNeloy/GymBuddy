@@ -102,6 +102,7 @@ describe('RoutineListScreen', () => {
     syncNow.mockResolvedValueOnce({ ok: false, offline: true });
     await renderWorkout();
     expect(await screen.findByText("Couldn't load routines")).toBeTruthy();
+    expect(screen.getByTestId('start-empty-workout')).toBeTruthy(); // logging never needs a connection
     expect(screen.getByText(/offline/)).toBeTruthy();
   });
 });
